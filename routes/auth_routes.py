@@ -56,7 +56,7 @@ def _handle_portal_login(portal: str, form_action_endpoint: str, default_redirec
             )
         except Exception as exc:
             friendly = db.get_friendly_database_error(exc)
-            logger.warning("Database error during login: %s", exc)
+            logger.error("Database error during %s login: %s", portal, type(exc).__name__)
             flash(friendly, "warning")
             return _render_login(
                 portal,
@@ -125,7 +125,7 @@ def register():
                 confirm_password=request.form.get("confirm_password", ""),
             )
         except Exception as exc:
-            logger.warning("Database error during registration: %s", exc)
+            logger.error("Database error during registration: %s", type(exc).__name__)
             flash(db.get_friendly_database_error(exc), "warning")
             return render_template("auth/register.html")
         if not ok:
@@ -147,11 +147,15 @@ def forgot_password():
     smtp_ready = email_service.is_smtp_configured()
     if request.method == "POST":
         email = request.form.get("email", "")
-        ok, message = auth_service.request_password_reset(
-            email=email,
-            build_reset_url=lambda tok: url_for("auth.reset_password", token=tok, _external=True),
-        )
-        flash(message, "success" if ok else "warning")
+        try:
+            ok, message = auth_service.request_password_reset(
+                email=email,
+                build_reset_url=lambda tok: url_for("auth.reset_password", token=tok, _external=True),
+            )
+            flash(message, "success" if ok else "warning")
+        except Exception as exc:
+            logger.error("Database error during forgot_password: %s", type(exc).__name__)
+            flash(db.get_friendly_database_error(exc), "warning")
         return redirect(url_for("auth.forgot_password"))
 
     return render_template("auth/forgot_password.html", smtp_configured=smtp_ready)
@@ -160,17 +164,27 @@ def forgot_password():
 @auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token: str):
     """Reset password using a valid single-use email token."""
-    valid, msg, _ = auth_service.validate_password_reset_token(token)
+    try:
+        valid, msg, _ = auth_service.validate_password_reset_token(token)
+    except Exception as exc:
+        logger.error("Database error validating reset token: %s", type(exc).__name__)
+        flash(db.get_friendly_database_error(exc), "warning")
+        return redirect(url_for("auth.forgot_password"))
     if not valid:
         flash(msg, "danger")
         return redirect(url_for("auth.forgot_password"))
 
     if request.method == "POST":
-        ok, reset_msg = auth_service.reset_password_with_token(
-            raw_token=token,
-            new_password=request.form.get("new_password", ""),
-            confirm_password=request.form.get("confirm_password", ""),
-        )
+        try:
+            ok, reset_msg = auth_service.reset_password_with_token(
+                raw_token=token,
+                new_password=request.form.get("new_password", ""),
+                confirm_password=request.form.get("confirm_password", ""),
+            )
+        except Exception as exc:
+            logger.error("Database error resetting password: %s", type(exc).__name__)
+            flash(db.get_friendly_database_error(exc), "warning")
+            return render_template("auth/reset_password.html", token=token)
         if not ok:
             flash(reset_msg, "danger")
             return render_template("auth/reset_password.html", token=token)

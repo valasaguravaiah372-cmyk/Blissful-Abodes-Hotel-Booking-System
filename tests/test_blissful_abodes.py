@@ -966,6 +966,37 @@ class ZeroAwsSQLiteAndSmtpTestCase(unittest.TestCase):
             reuse_resp = self.client.get(f"/reset-password/{reset_token}", follow_redirects=True)
             self.assertIn(b"invalid or has already been used", reuse_resp.data)
 
+    def test_postgres_url_normalization_no_silent_sqlite_fallback_and_secret_redaction(self):
+        from config import _normalize_database_url, reload_runtime_settings
+
+        # Handles accidental psql prefix, surrounding quotes, and postgres:// scheme
+        raw = "psql 'postgres://myuser:supersecret@ep-demo.neon.tech/neondb?sslmode=require'"
+        self.assertEqual(
+            _normalize_database_url(raw),
+            "postgresql://myuser:supersecret@ep-demo.neon.tech/neondb?sslmode=require",
+        )
+
+        # Redacts DSN credentials and password= tokens from logs/messages
+        redacted = db._sanitize_db_error_text(
+            "failed for postgresql://myuser:topsecret99@ep-demo.neon.tech/neondb password=abc"
+        )
+        self.assertNotIn("topsecret99", redacted)
+        self.assertNotIn("=abc", redacted)
+        self.assertIn("[REDACTED]", redacted)
+
+        # Refuses silent SQLite fallback when DATABASE_URL is configured
+        with patch.dict(
+            "os.environ",
+            {
+                "DB_BACKEND": "sqlite",
+                "DATABASE_URL": "postgresql://user:pass@ep-demo.neon.tech/neondb",
+            },
+        ):
+            reload_runtime_settings()
+            with self.assertRaises(RuntimeError):
+                with db._sql_connection():
+                    pass
+
 
 if __name__ == "__main__":
     unittest.main()

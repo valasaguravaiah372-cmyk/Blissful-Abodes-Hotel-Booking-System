@@ -12,11 +12,26 @@ if ENV_FILE.exists():
 
 
 def _normalize_database_url(raw_url: str) -> str:
-    """Normalize postgres:// URLs into postgresql:// for psycopg."""
+    """Normalize DATABASE_URL (strip accidental quotes/psql prefix, rewrite postgres://)."""
     cleaned = (raw_url or "").strip()
+    if cleaned.lower().startswith("psql "):
+        cleaned = cleaned[5:].strip()
+    if (cleaned.startswith("'") and cleaned.endswith("'")) or (
+        cleaned.startswith('"') and cleaned.endswith('"')
+    ):
+        cleaned = cleaned[1:-1].strip()
     if cleaned.startswith("postgres://"):
         return "postgresql://" + cleaned[len("postgres://") :]
     return cleaned
+
+
+def _resolve_env(env_file_vals: dict, key: str, default: str = "") -> str:
+    """Resolve an env var giving explicit process os.environ keys precedence over .env."""
+    if key in os.environ:
+        return os.environ[key]
+    if key in env_file_vals and env_file_vals[key] is not None:
+        return str(env_file_vals[key])
+    return default
 
 
 def reload_runtime_settings() -> dict:
@@ -25,18 +40,14 @@ def reload_runtime_settings() -> dict:
     if ENV_FILE.exists():
         load_dotenv(ENV_FILE, override=False)
 
-    raw_db_backend = (
-        os.getenv("DB_BACKEND")
-        or env_file_vals.get("DB_BACKEND")
-        or "auto"
-    ).strip().lower()
-
-    database_url = _normalize_database_url(
-        os.getenv("DATABASE_URL") or env_file_vals.get("DATABASE_URL", "")
-    )
+    raw_db_backend = (_resolve_env(env_file_vals, "DB_BACKEND", "auto") or "auto").strip().lower()
+    database_url = _normalize_database_url(_resolve_env(env_file_vals, "DATABASE_URL", ""))
     sqlite_db_path = (
-        os.getenv("SQLITE_DB_PATH")
-        or env_file_vals.get("SQLITE_DB_PATH")
+        _resolve_env(
+            env_file_vals,
+            "SQLITE_DB_PATH",
+            str(BASE_DIR / "instance" / "blissful_abodes.db"),
+        )
         or str(BASE_DIR / "instance" / "blissful_abodes.db")
     ).strip()
 
@@ -50,51 +61,36 @@ def reload_runtime_settings() -> dict:
         active_db_backend = "postgresql" if database_url else "sqlite"
 
     region = (
-        os.getenv("AWS_DEFAULT_REGION")
-        or os.getenv("AWS_REGION")
-        or env_file_vals.get("AWS_DEFAULT_REGION")
-        or env_file_vals.get("AWS_REGION")
+        _resolve_env(env_file_vals, "AWS_DEFAULT_REGION")
+        or _resolve_env(env_file_vals, "AWS_REGION")
         or "us-east-1"
     ).strip()
     table_prefix = (
-        os.getenv("DYNAMODB_TABLE_NAME")
-        or env_file_vals.get("DYNAMODB_TABLE_NAME")
-        or "BlissfulAbodes"
-    ).strip() or "BlissfulAbodes"
+        _resolve_env(env_file_vals, "DYNAMODB_TABLE_NAME", "BlissfulAbodes") or "BlissfulAbodes"
+    ).strip()
 
-    users_table = (env_file_vals.get("DYNAMODB_USERS_TABLE") or os.getenv("DYNAMODB_USERS_TABLE") or "").strip() or f"{table_prefix}_Users"
-    rooms_table = (env_file_vals.get("DYNAMODB_ROOMS_TABLE") or os.getenv("DYNAMODB_ROOMS_TABLE") or "").strip() or f"{table_prefix}_Rooms"
-    bookings_table = (env_file_vals.get("DYNAMODB_BOOKINGS_TABLE") or os.getenv("DYNAMODB_BOOKINGS_TABLE") or "").strip() or f"{table_prefix}_Bookings"
+    users_table = _resolve_env(env_file_vals, "DYNAMODB_USERS_TABLE").strip() or f"{table_prefix}_Users"
+    rooms_table = _resolve_env(env_file_vals, "DYNAMODB_ROOMS_TABLE").strip() or f"{table_prefix}_Rooms"
+    bookings_table = _resolve_env(env_file_vals, "DYNAMODB_BOOKINGS_TABLE").strip() or f"{table_prefix}_Bookings"
 
-    smtp_host = (os.getenv("SMTP_HOST") or env_file_vals.get("SMTP_HOST", "")).strip()
-    smtp_port_raw = (os.getenv("SMTP_PORT") or env_file_vals.get("SMTP_PORT") or "587").strip()
+    smtp_host = _resolve_env(env_file_vals, "SMTP_HOST").strip()
+    smtp_port_raw = (_resolve_env(env_file_vals, "SMTP_PORT", "587") or "587").strip()
     try:
         smtp_port = int(smtp_port_raw)
     except ValueError:
         smtp_port = 587
-    smtp_username = (os.getenv("SMTP_USERNAME") or env_file_vals.get("SMTP_USERNAME", "")).strip()
-    smtp_password = os.getenv("SMTP_PASSWORD") or env_file_vals.get("SMTP_PASSWORD", "") or ""
+    smtp_username = _resolve_env(env_file_vals, "SMTP_USERNAME").strip()
+    smtp_password = _resolve_env(env_file_vals, "SMTP_PASSWORD")
+    admin_email = (_resolve_env(env_file_vals, "ADMIN_EMAIL", "admin@blissfulabodes.com") or "admin@blissfulabodes.com").strip().lower()
     smtp_from_email = (
-        os.getenv("SMTP_FROM_EMAIL")
-        or env_file_vals.get("SMTP_FROM_EMAIL")
+        _resolve_env(env_file_vals, "SMTP_FROM_EMAIL").strip()
         or smtp_username
-        or os.getenv("ADMIN_EMAIL")
-        or env_file_vals.get("ADMIN_EMAIL")
-        or "admin@blissfulabodes.com"
+        or admin_email
     ).strip()
-    smtp_use_tls = (os.getenv("SMTP_USE_TLS") or env_file_vals.get("SMTP_USE_TLS", "True")).lower() == "true"
-    smtp_use_ssl = (os.getenv("SMTP_USE_SSL") or env_file_vals.get("SMTP_USE_SSL", "False")).lower() == "true"
+    smtp_use_tls = _resolve_env(env_file_vals, "SMTP_USE_TLS", "True").lower() == "true"
+    smtp_use_ssl = _resolve_env(env_file_vals, "SMTP_USE_SSL", "False").lower() == "true"
 
-    admin_email = (
-        os.getenv("ADMIN_EMAIL")
-        or env_file_vals.get("ADMIN_EMAIL", "admin@blissfulabodes.com")
-    ).strip().lower()
-
-    reset_exp_raw = (
-        os.getenv("PASSWORD_RESET_EXPIRY_MINUTES")
-        or env_file_vals.get("PASSWORD_RESET_EXPIRY_MINUTES")
-        or "30"
-    ).strip()
+    reset_exp_raw = (_resolve_env(env_file_vals, "PASSWORD_RESET_EXPIRY_MINUTES", "30") or "30").strip()
     try:
         reset_expiry_minutes = max(5, int(reset_exp_raw))
     except ValueError:
@@ -114,21 +110,19 @@ def reload_runtime_settings() -> dict:
         "smtp_use_ssl": smtp_use_ssl,
         "password_reset_expiry_minutes": reset_expiry_minutes,
         "aws_default_region": region,
-        "aws_access_key_id": (os.getenv("AWS_ACCESS_KEY_ID") or env_file_vals.get("AWS_ACCESS_KEY_ID", "")).strip(),
-        "aws_secret_access_key": (os.getenv("AWS_SECRET_ACCESS_KEY") or env_file_vals.get("AWS_SECRET_ACCESS_KEY", "")).strip(),
+        "aws_access_key_id": _resolve_env(env_file_vals, "AWS_ACCESS_KEY_ID").strip(),
+        "aws_secret_access_key": _resolve_env(env_file_vals, "AWS_SECRET_ACCESS_KEY").strip(),
         "users_table": users_table,
         "rooms_table": rooms_table,
         "bookings_table": bookings_table,
-        "use_local_dynamodb": (os.getenv("USE_LOCAL_DYNAMODB") or env_file_vals.get("USE_LOCAL_DYNAMODB", "False")).lower() == "true",
-        "dynamodb_endpoint_url": (os.getenv("DYNAMODB_ENDPOINT_URL") or env_file_vals.get("DYNAMODB_ENDPOINT_URL", "http://localhost:8000")).strip(),
+        "use_local_dynamodb": _resolve_env(env_file_vals, "USE_LOCAL_DYNAMODB", "False").lower() == "true",
+        "dynamodb_endpoint_url": (_resolve_env(env_file_vals, "DYNAMODB_ENDPOINT_URL", "http://localhost:8000") or "http://localhost:8000").strip(),
         "sns_topic_arn": (
-            os.getenv("AWS_SNS_TOPIC_ARN")
-            or os.getenv("SNS_TOPIC_ARN")
-            or env_file_vals.get("AWS_SNS_TOPIC_ARN")
-            or env_file_vals.get("SNS_TOPIC_ARN", "")
+            _resolve_env(env_file_vals, "AWS_SNS_TOPIC_ARN")
+            or _resolve_env(env_file_vals, "SNS_TOPIC_ARN")
         ).strip(),
-        "sns_enabled": (os.getenv("SNS_ENABLED") or env_file_vals.get("SNS_ENABLED", "False")).lower() == "true",
-        "sns_sms_enabled": (os.getenv("SNS_SMS_ENABLED") or env_file_vals.get("SNS_SMS_ENABLED", "False")).lower() == "true",
+        "sns_enabled": _resolve_env(env_file_vals, "SNS_ENABLED", "False").lower() == "true",
+        "sns_sms_enabled": _resolve_env(env_file_vals, "SNS_SMS_ENABLED", "False").lower() == "true",
         "admin_email": admin_email,
     }
 

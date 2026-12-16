@@ -37,7 +37,12 @@ def rooms():
 @guest_bp.route("/rooms/<room_id>")
 def room_detail(room_id: str):
     """Display full details and booking calculator for a single room."""
-    room = room_service.get_room(room_id)
+    try:
+        room = room_service.get_room(room_id)
+    except Exception as exc:
+        logger.error("Unable to load room %s: %s", room_id, type(exc).__name__)
+        flash(db.get_friendly_database_error(exc), "warning")
+        return redirect(url_for("guest.rooms"))
     if not room:
         flash("Requested room was not found.", "danger")
         return redirect(url_for("guest.rooms"))
@@ -49,9 +54,13 @@ def room_detail(room_id: str):
     is_available = True
     availability_message = ""
     if check_in and check_out:
-        is_available, availability_message = booking_service.is_room_available_for_dates(
-            room_id, check_in, check_out
-        )
+        try:
+            is_available, availability_message = booking_service.is_room_available_for_dates(
+                room_id, check_in, check_out
+            )
+        except Exception as exc:
+            logger.error("Unable to check availability for room %s: %s", room_id, type(exc).__name__)
+            flash(db.get_friendly_database_error(exc), "warning")
 
     return render_template(
         "guest/room_detail.html",
@@ -74,14 +83,19 @@ def book_room(room_id: str):
     guests_count = request.form.get("guests_count", "1").strip()
     special_requests = request.form.get("special_requests", "").strip()
 
-    ok, message, booking = booking_service.create_reservation(
-        user=user,
-        room_id=room_id,
-        check_in_str=check_in,
-        check_out_str=check_out,
-        guests_count_raw=guests_count,
-        special_requests=special_requests,
-    )
+    try:
+        ok, message, booking = booking_service.create_reservation(
+            user=user,
+            room_id=room_id,
+            check_in_str=check_in,
+            check_out_str=check_out,
+            guests_count_raw=guests_count,
+            special_requests=special_requests,
+        )
+    except Exception as exc:
+        logger.error("Database error while creating reservation for room %s: %s", room_id, type(exc).__name__)
+        flash(db.get_friendly_database_error(exc), "warning")
+        return redirect(url_for("guest.room_detail", room_id=room_id))
     if not ok or not booking:
         flash(message, "danger")
         return redirect(
@@ -120,7 +134,12 @@ def booking_confirmation(booking_id: str):
 def bookings():
     """Display the signed-in guest's booking history."""
     user = get_current_user()
-    guest_bookings = booking_service.get_guest_bookings(user["user_id"])
+    guest_bookings = []
+    try:
+        guest_bookings = booking_service.get_guest_bookings(user["user_id"])
+    except Exception as exc:
+        logger.error("Database error loading guest bookings: %s", type(exc).__name__)
+        flash(db.get_friendly_database_error(exc), "warning")
     return render_template("guest/bookings.html", bookings=guest_bookings)
 
 

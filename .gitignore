@@ -29,3 +29,5 @@ backups/
 .DS_Store
 Thumbs.db
 .idea/
+.neon
+node_modules/

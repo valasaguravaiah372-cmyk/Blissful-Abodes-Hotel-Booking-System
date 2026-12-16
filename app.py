@@ -69,12 +69,17 @@ def create_app(config_name: str | None = None) -> Flask:
 
     _configure_logging(app)
 
-    # Ensure primary SQL database tables and empty-DB defaults exist without failing app boot
+    # Ensure primary database migrations and empty-DB defaults exist without exposing secrets
     try:
         if not app.config.get("TESTING"):
+            active_backend = db.get_active_backend()
+            if env_name == "production" and active_backend == "sqlite":
+                app.logger.warning(
+                    "DATABASE_URL is not configured in production; temporary SQLite fallback is active."
+                )
             db.ensure_initialized(auto_seed=True)
     except Exception as exc:
-        app.logger.warning("Database initialization deferred: %s", exc)
+        app.logger.error("Database initialization deferred (%s)", type(exc).__name__)
 
     # Register Blueprints
     app.register_blueprint(main_bp)

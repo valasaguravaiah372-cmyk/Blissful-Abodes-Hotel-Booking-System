@@ -5,14 +5,19 @@ import json
 import logging
 import os
 from pathlib import Path
+import queue
+import re
 import sqlite3
 import threading
 from config import reload_runtime_settings
-from database import dynamodb
+from database import dynamodb, migrations
 
 logger = logging.getLogger(__name__)
 _schema_lock = threading.Lock()
+_pool_lock = threading.Lock()
 _initialized_targets: set[tuple[str, str]] = set()
+_pg_pools: dict[str, queue.LifoQueue] = {}
+_PG_POOL_MAX_SIZE = 4
 
 _USER_UPDATABLE_COLUMNS = {"full_name", "phone", "password_hash", "updated_at", "is_active", "role"}
 _ROOM_UPDATABLE_COLUMNS = {
@@ -30,6 +35,25 @@ _ROOM_UPDATABLE_COLUMNS = {
     "updated_at",
 }
 
+_DSN_SECRET_RE = re.compile(r"postgres(?:ql)?://[^\s'\"]+", re.IGNORECASE)
+_PWD_SECRET_RE = re.compile(r"(password\s*=\s*)([^\s&;'\"]+)", re.IGNORECASE)
+
+
+def _sanitize_db_error_text(raw: str) -> str:
+    """Redact connection strings and password tokens before logging or returning errors."""
+    cleaned = _DSN_SECRET_RE.sub("postgresql://[REDACTED]", raw or "")
+    cleaned = _PWD_SECRET_RE.sub(r"\1[REDACTED]", cleaned)
+    return cleaned
+
+
+def _iso_val(val) -> str:
+    """Convert date/datetime/string database values cleanly into ISO strings."""
+    if val is None:
+        return ""
+    if hasattr(val, "isoformat"):
+        return val.isoformat()
+    return str(val)
+
 
 def get_active_backend() -> str:
     """Return active database backend: 'postgresql', 'sqlite', or 'dynamodb'."""
@@ -46,35 +70,117 @@ def _get_target_key() -> tuple[str, str]:
     return ("dynamodb", f"{cfg['aws_default_region']}:{cfg['users_table']}")
 
 
+def close_pools() -> None:
+    """Close any pooled PostgreSQL connections cleanly (useful in tests/shutdown)."""
+    with _pool_lock:
+        for q in _pg_pools.values():
+            while True:
+                try:
+                    conn = q.get_nowait()
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                except queue.Empty:
+                    break
+        _pg_pools.clear()
+
+
+def _borrow_pg_connection(database_url: str):
+    """Borrow a live pooled psycopg connection or open a fresh SSL connection."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    with _pool_lock:
+        pool = _pg_pools.get(database_url)
+        if pool is None:
+            pool = queue.LifoQueue(maxsize=_PG_POOL_MAX_SIZE)
+            _pg_pools[database_url] = pool
+
+    while True:
+        try:
+            conn = pool.get_nowait()
+        except queue.Empty:
+            break
+        try:
+            if not conn.closed:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                conn.commit()
+                return conn
+        except Exception:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    return psycopg.connect(
+        database_url,
+        connect_timeout=15,
+        row_factory=dict_row,
+    )
+
+
+def _return_pg_connection(database_url: str, conn, broken: bool) -> None:
+    """Return a healthy psycopg connection back to the pool or close if broken."""
+    if broken or conn.closed:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return
+
+    with _pool_lock:
+        pool = _pg_pools.get(database_url)
+    if pool is None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return
+
+    try:
+        pool.put_nowait(conn)
+    except queue.Full:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 @contextmanager
 def _sql_connection():
-    """Open a PostgreSQL (psycopg) or SQLite connection cleanly."""
+    """Open a PostgreSQL (pooled psycopg) or SQLite connection cleanly."""
     cfg = reload_runtime_settings()
     backend = cfg["db_backend"]
 
     if backend == "postgresql":
-        import psycopg
-        from psycopg.rows import dict_row
-
-        if not cfg["database_url"]:
+        dsn = cfg["database_url"]
+        if not dsn:
             raise RuntimeError(
                 "DATABASE_URL is not configured. Set DATABASE_URL (e.g., Neon PostgreSQL Free) "
                 "or remove DB_BACKEND=postgresql to use the SQLite fallback."
             )
-        conn = psycopg.connect(
-            cfg["database_url"],
-            connect_timeout=10,
-            row_factory=dict_row,
-        )
+        conn = _borrow_pg_connection(dsn)
+        broken = False
         try:
             yield backend, conn
             conn.commit()
         except Exception:
-            conn.rollback()
+            broken = True
+            try:
+                conn.rollback()
+            except Exception:
+                pass
             raise
         finally:
-            conn.close()
+            _return_pg_connection(dsn, conn, broken)
         return
+
+    if cfg["database_url"]:
+        raise RuntimeError(
+            "Configuration conflict: DATABASE_URL is set, refusing to fall back silently to SQLite."
+        )
 
     db_path = Path(cfg["sqlite_db_path"])
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,6 +208,9 @@ def _row_to_user(row) -> dict | None:
         return None
     d = dict(row)
     d["is_active"] = bool(d.get("is_active", True))
+    d["created_at"] = _iso_val(d.get("created_at"))
+    if d.get("updated_at") is not None:
+        d["updated_at"] = _iso_val(d.get("updated_at"))
     return d
 
 
@@ -122,14 +231,20 @@ def _row_to_room(row) -> dict | None:
     d["price_per_night"] = float(d.get("price_per_night", 0))
     d["capacity"] = int(d.get("capacity", 1))
     d["size_sqft"] = int(d.get("size_sqft", 0))
+    d["created_at"] = _iso_val(d.get("created_at"))
+    if d.get("updated_at") is not None:
+        d["updated_at"] = _iso_val(d.get("updated_at"))
     return d
 
 
 def _row_to_booking(row) -> dict | None:
-    """Normalize SQL booking row numeric fields to standard types."""
+    """Normalize SQL booking row numeric and date fields to standard types."""
     if row is None:
         return None
     d = dict(row)
+    d["check_in"] = _iso_val(d.get("check_in"))
+    d["check_out"] = _iso_val(d.get("check_out"))
+    d["created_at"] = _iso_val(d.get("created_at"))
     d["nights"] = int(d.get("nights", 1))
     d["guests_count"] = int(d.get("guests_count", 1))
     d["nightly_rate"] = float(d.get("nightly_rate", 0))
@@ -140,86 +255,8 @@ def _row_to_booking(row) -> dict | None:
 
 
 def _ensure_sql_schema(backend: str, conn) -> list[str]:
-    """Create users, rooms, bookings, and password_resets tables if missing."""
-    bool_type = "BOOLEAN" if backend == "postgresql" else "INTEGER"
-    active_default = "TRUE" if backend == "postgresql" else "1"
-    amenities_type = "JSONB" if backend == "postgresql" else "TEXT"
-
-    statements = [
-        f"""
-        CREATE TABLE IF NOT EXISTS users (
-            user_id VARCHAR(64) PRIMARY KEY,
-            full_name VARCHAR(120) NOT NULL,
-            email VARCHAR(160) UNIQUE NOT NULL,
-            phone VARCHAR(40) NOT NULL,
-            password_hash TEXT NOT NULL,
-            role VARCHAR(20) NOT NULL,
-            is_active {bool_type} NOT NULL DEFAULT {active_default},
-            created_at VARCHAR(64) NOT NULL,
-            updated_at VARCHAR(64)
-        )
-        """,
-        "CREATE INDEX IF NOT EXISTS idx_users_email ON users (email)",
-        f"""
-        CREATE TABLE IF NOT EXISTS rooms (
-            room_id VARCHAR(64) PRIMARY KEY,
-            room_number VARCHAR(20) UNIQUE NOT NULL,
-            name VARCHAR(120) NOT NULL,
-            category VARCHAR(60) NOT NULL,
-            price_per_night DOUBLE PRECISION NOT NULL,
-            capacity INTEGER NOT NULL,
-            bed_type VARCHAR(80) NOT NULL,
-            size_sqft INTEGER NOT NULL,
-            status VARCHAR(30) NOT NULL DEFAULT 'Available',
-            image_url TEXT NOT NULL,
-            amenities {amenities_type} NOT NULL,
-            description TEXT NOT NULL,
-            created_at VARCHAR(64) NOT NULL,
-            updated_at VARCHAR(64)
-        )
-        """,
-        "CREATE INDEX IF NOT EXISTS idx_rooms_number ON rooms (room_number)",
-        """
-        CREATE TABLE IF NOT EXISTS bookings (
-            booking_id VARCHAR(64) PRIMARY KEY,
-            user_id VARCHAR(64) NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-            guest_name VARCHAR(120) NOT NULL,
-            guest_email VARCHAR(160) NOT NULL,
-            room_id VARCHAR(64) NOT NULL REFERENCES rooms(room_id) ON DELETE RESTRICT,
-            room_number VARCHAR(20) NOT NULL,
-            room_name VARCHAR(120) NOT NULL,
-            room_category VARCHAR(60) NOT NULL,
-            check_in VARCHAR(20) NOT NULL,
-            check_out VARCHAR(20) NOT NULL,
-            nights INTEGER NOT NULL,
-            guests_count INTEGER NOT NULL,
-            nightly_rate DOUBLE PRECISION NOT NULL,
-            subtotal DOUBLE PRECISION NOT NULL,
-            tax_amount DOUBLE PRECISION NOT NULL,
-            total_price DOUBLE PRECISION NOT NULL,
-            special_requests TEXT DEFAULT '',
-            status VARCHAR(30) NOT NULL DEFAULT 'Confirmed',
-            created_at VARCHAR(64) NOT NULL
-        )
-        """,
-        "CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id)",
-        "CREATE INDEX IF NOT EXISTS idx_bookings_room_id ON bookings (room_id)",
-        """
-        CREATE TABLE IF NOT EXISTS password_resets (
-            token_hash VARCHAR(128) PRIMARY KEY,
-            user_id VARCHAR(64) NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-            expires_at VARCHAR(64) NOT NULL,
-            used_at VARCHAR(64),
-            created_at VARCHAR(64) NOT NULL
-        )
-        """,
-        "CREATE INDEX IF NOT EXISTS idx_password_resets_user_id ON password_resets (user_id)",
-    ]
-
-    cur = conn.cursor()
-    for stmt in statements:
-        cur.execute(stmt)
-    return ["users", "rooms", "bookings", "password_resets"]
+    """Run idempotent schema migrations safely."""
+    return migrations.run_sql_migrations(backend, conn)
 
 
 def ensure_tables_exist() -> list[str]:
@@ -232,7 +269,7 @@ def ensure_tables_exist() -> list[str]:
 
 
 def ensure_initialized(auto_seed: bool = True) -> None:
-    """Thread-safe one-time schema initialization (and optional empty-DB seeding)."""
+    """Thread-safe one-time schema migration + optional empty-DB seeding."""
     backend = get_active_backend()
     if backend == "dynamodb":
         return
@@ -349,18 +386,45 @@ def _seed_sql_if_empty(backend: str, conn) -> None:
 
 
 def get_friendly_database_error(exc: Exception) -> str:
-    """Return an actionable database error message without exposing passwords or AWS secrets."""
+    """Log safe diagnostic details and return an actionable non-secret error message."""
     backend = get_active_backend()
     if backend == "dynamodb":
         return dynamodb.get_friendly_dynamodb_error(exc)
+
+    err_type = type(exc).__name__
+    sqlstate = getattr(exc, "sqlstate", None)
+    safe_detail = _sanitize_db_error_text(str(exc))
+
     if backend == "postgresql":
-        msg = str(exc)
-        if "password" in msg.lower() or "authentication failed" in msg.lower():
+        logger.error(
+            "PostgreSQL error (%s, sqlstate=%s): %s",
+            err_type,
+            sqlstate,
+            safe_detail.splitlines()[0] if safe_detail else "",
+        )
+        lower_msg = safe_detail.lower()
+        if "password" in lower_msg or "authentication failed" in lower_msg:
             return "PostgreSQL authentication failed. Verify DATABASE_URL credentials in environment variables."
-        if "could not translate host name" in msg.lower() or "timeout" in msg.lower() or "connection refused" in msg.lower():
+        if (
+            "could not translate host name" in lower_msg
+            or "failed to resolve host" in lower_msg
+            or "timeout" in lower_msg
+            or "connection refused" in lower_msg
+            or err_type == "OperationalError"
+        ):
             return "Cannot reach PostgreSQL database host. Verify DATABASE_URL and network/SSL settings."
-        return f"PostgreSQL database error: {type(exc).__name__}"
-    return f"SQLite database error: {exc}"
+        if err_type in ("UndefinedTable", "UndefinedColumn"):
+            return f"PostgreSQL schema mismatch ({err_type}). Run database migrations (python -m database.migrations)."
+        if err_type == "InsufficientPrivilege":
+            return "PostgreSQL permission denied for the configured database role."
+        if err_type == "UniqueViolation":
+            return "A record with this unique value already exists in PostgreSQL."
+        if sqlstate:
+            return f"PostgreSQL database error ({err_type}, code {sqlstate}). Check server logs for details."
+        return f"PostgreSQL database error ({err_type}). Check server logs for details."
+
+    logger.error("SQLite error (%s): %s", err_type, safe_detail)
+    return f"SQLite database error: {safe_detail}"
 
 
 def verify_database_connection(auto_create_tables: bool = False) -> tuple[bool, str]:
@@ -388,7 +452,7 @@ def verify_database_connection(auto_create_tables: bool = False) -> tuple[bool, 
             )
         return True, "SQLite Database Connected Successfully (Local Fallback)"
     except Exception as exc:
-        logger.warning("Database verification failed (%s): %s", backend, exc)
+        logger.warning("Database verification failed (%s): %s", backend, _sanitize_db_error_text(str(exc)))
         return False, get_friendly_database_error(exc)
 
 
@@ -414,14 +478,17 @@ def check_database_health() -> dict:
 # ============================================================
 
 def get_user_by_email(email: str) -> dict | None:
-    """Look up a user by normalized email."""
+    """Look up a user by case-insensitive normalized email."""
     if get_active_backend() == "dynamodb":
         return dynamodb.get_user_by_email(email)
     ensure_initialized()
     with _sql_connection() as (backend, conn):
         p = _ph(backend)
         cur = conn.cursor()
-        cur.execute(f"SELECT * FROM users WHERE email = {p}", (email.strip().lower(),))
+        cur.execute(
+            f"SELECT * FROM users WHERE LOWER(email) = {p} LIMIT 1",
+            (email.strip().lower(),),
+        )
         return _row_to_user(cur.fetchone())
 
 
