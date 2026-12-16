@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <linearGradient id="twilight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#17243b"/>
+      <stop offset="60%" stop-color="#3c5268"/>
+      <stop offset="100%" stop-color="#d49b63"/>
+    </linearGradient>
+    <linearGradient id="plunge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#228b9c"/>
+      <stop offset="100%" stop-color="#0f4c5c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#twilight)"/>
+  <!-- Lush Courtyard Foliage -->
+  <circle cx="160" cy="270" r="160" fill="#183d2e"/>
+  <circle cx="1040" cy="260" r="180" fill="#183d2e"/>
+  <circle cx="600" cy="210" r="130" fill="#214e3a" opacity="0.7"/>
+  <!-- Private Villa Suite Interior Opening -->
+  <rect x="260" y="160" width="680" height="360" rx="8" fill="#1e293b" stroke="#c8a45d" stroke-width="5"/>
+  <rect x="295" y="195" width="610" height="325" fill="#f7eedc"/>
+  <rect x="430" y="350" width="340" height="170" rx="10" fill="#ffffff" stroke="#d4c4a8" stroke-width="2"/>
+  <rect x="430" y="455" width="340" height="45" fill="#1e293b"/>
+  <!-- Teak Deck & Plunge Pool -->
+  <rect x="0" y="520" width="1200" height="280" fill="#7a583b"/>
+  <rect x="190" y="565" width="820" height="190" rx="16" fill="url(#plunge)" stroke="#d9c6a5" stroke-width="8"/>
+  <rect x="250" y="615" width="180" height="10" rx="5" fill="#9de0ec" opacity="0.4"/>
+  <rect x="680" y="695" width="220" height="10" rx="5" fill="#9de0ec" opacity="0.4"/>
+  <!-- Warm Lanterns -->
+  <circle cx="220" cy="495" r="16" fill="#ffd97d"/>
+  <circle cx="980" cy="495" r="16" fill="#ffd97d"/>
+</svg>

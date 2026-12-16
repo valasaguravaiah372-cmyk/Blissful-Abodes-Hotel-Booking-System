@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}My Profile | {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="bg-navy text-white py-4">
+    <div class="container">
+        <span class="ba-eyebrow">Account Settings</span>
+        <h1 class="h2 fw-bold mb-1">Profile Management</h1>
+        <p class="text-light opacity-75 small mb-0">Update your personal contact information and account password.</p>
+    </div>
+</section>
+
+<section class="container py-4">
+    <div class="row g-4">
+        <!-- Personal Details -->
+        <div class="col-lg-6">
+            <div class="ba-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="fw-bold mb-0">Personal Information</h4>
+                    <span class="badge bg-dark text-uppercase">{{ profile.role }}</span>
+                </div>
+                <form method="POST" action="{{ url_for('auth.profile') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Email Address</label>
+                        <input type="email" class="form-control bg-light" value="{{ profile.email }}" readonly>
+                        <div class="form-text">Email is your unique sign-in identifier.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="profile_full_name" class="form-label small fw-bold">Full Name</label>
+                        <input type="text" id="profile_full_name" name="full_name" class="form-control" value="{{ profile.full_name }}" required minlength="2" maxlength="80">
+                    </div>
+                    <div class="mb-4">
+                        <label for="profile_phone" class="form-label small fw-bold">Phone Number</label>
+                        <input type="tel" id="profile_phone" name="phone" class="form-control" value="{{ profile.phone }}" required>
+                    </div>
+                    <button type="submit" class="btn btn-gold">
+                        <i class="bi bi-check2-circle me-1"></i>Save Profile Changes
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Security / Change Password -->
+        <div class="col-lg-6">
+            <div class="ba-card p-4 h-100">
+                <h4 class="fw-bold mb-3">Change Password</h4>
+                <form method="POST" action="{{ url_for('auth.change_password') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label small fw-bold">Current Password</label>
+                        <div class="input-group">
+                            <input type="password" id="current_password" name="current_password" class="form-control" required>
+                            <button class="btn btn-outline-secondary" type="button" data-toggle-password="current_password" aria-label="Toggle password">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label small fw-bold">New Password</label>
+                        <div class="input-group">
+                            <input type="password" id="new_password" name="new_password" class="form-control" required minlength="8" placeholder="Minimum 8 characters">
+                            <button class="btn btn-outline-secondary" type="button" data-toggle-password="new_password" aria-label="Toggle password">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="confirm_new_password" class="form-label small fw-bold">Confirm New Password</label>
+                        <input type="password" id="confirm_new_password" name="confirm_password" class="form-control" required minlength="8">
+                    </div>
+                    <button type="submit" class="btn btn-navy">
+                        <i class="bi bi-shield-lock me-1"></i>Update Password
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

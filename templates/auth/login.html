@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ portal|title }} Login | {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container auth-wrapper">
+    <div class="row justify-content-center w-100 mx-0">
+        <div class="col-lg-10 col-xl-9">
+            <div class="auth-card">
+                <div class="row g-0">
+                    <!-- Side Visual Panel -->
+                    <div class="col-md-5 auth-side-panel">
+                        <div>
+                            <span class="ba-eyebrow">
+                                {% if portal == 'admin' %}
+                                    Executive Access
+                                {% elif portal == 'staff' %}
+                                    Hospitality Operations
+                                {% else %}
+                                    Guest Sanctuary
+                                {% endif %}
+                            </span>
+                            <h2 class="fw-bold mb-3">
+                                {% if portal == 'admin' %}
+                                    Admin Command Center
+                                {% elif portal == 'staff' %}
+                                    Staff Operations Portal
+                                {% else %}
+                                    Welcome Back to {{ app_name }}
+                                {% endif %}
+                            </h2>
+                            <p class="small text-light opacity-75">
+                                {% if portal == 'admin' %}
+                                    Manage luxury inventory, guest and staff accounts, reservations, and real-time revenue analytics.
+                                {% elif portal == 'staff' %}
+                                    Coordinate seamless guest check-ins, check-outs, and live room housekeeping statuses.
+                                {% else %}
+                                    Sign in to reserve rooms, track your upcoming stays, and receive instant reservation alerts.
+                                {% endif %}
+                            </p>
+                        </div>
+
+                        <div class="pt-4 border-top border-secondary border-opacity-50 small">
+                            <p class="text-gold fw-semibold mb-2">Switch Login Portal:</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{{ url_for('auth.login') }}" class="btn btn-sm {% if portal == 'guest' %}btn-gold{% else %}btn-outline-light{% endif %}">Guest</a>
+                                <a href="{{ url_for('auth.staff_login') }}" class="btn btn-sm {% if portal == 'staff' %}btn-gold{% else %}btn-outline-light{% endif %}">Staff</a>
+                                <a href="{{ url_for('auth.admin_login') }}" class="btn btn-sm {% if portal == 'admin' %}btn-gold{% else %}btn-outline-light{% endif %}">Admin</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Login Form -->
+                    <div class="col-md-7 p-4 p-lg-5">
+                        <h3 class="fw-bold mb-1">{{ portal|title }} Sign In</h3>
+                        <p class="text-muted small mb-3">Enter your registered email and password to continue.</p>
+
+                        {% if db_status_message %}
+                            <div class="alert {% if db_connected %}alert-success{% else %}alert-warning{% endif %} small py-2 px-3 mb-4 border-0">
+                                <i class="bi {% if db_connected %}bi-database-check{% else %}bi-exclamation-triangle{% endif %} me-2"></i>
+                                {{ db_status_message }}
+                            </div>
+                        {% endif %}
+
+                        <form method="POST" action="{{ form_action }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+                            <div class="mb-3">
+                                <label for="login_email" class="form-label fw-semibold">Email Address</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" id="login_email" name="email" class="form-control form-control-lg" placeholder="you@example.com" required autofocus>
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="login_password" class="form-label fw-semibold">Password</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+                                    <input type="password" id="login_password" name="password" class="form-control form-control-lg" placeholder="Enter your password" required>
+                                    <button class="btn btn-outline-secondary" type="button" data-toggle-password="login_password" aria-label="Toggle password visibility">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="d-grid mb-3">
+                                <button type="submit" class="btn btn-gold btn-lg">
+                                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign In as {{ portal|title }}
+                                </button>
+                            </div>
+                        </form>
+
+                        {% if portal == 'guest' %}
+                            <p class="text-center small text-muted mb-0">
+                                New to {{ app_name }}?
+                                <a href="{{ url_for('auth.register') }}" class="fw-bold text-decoration-none text-gold">Create a Guest Account</a>
+                            </p>
+                        {% else %}
+                            <p class="text-center small text-muted mb-0">
+                                Are you a hotel guest?
+                                <a href="{{ url_for('auth.login') }}" class="fw-bold text-decoration-none text-gold">Return to Guest Login</a>
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

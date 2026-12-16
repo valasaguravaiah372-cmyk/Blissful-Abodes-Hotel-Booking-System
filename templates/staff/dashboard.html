@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Staff Operations Dashboard | {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="bg-navy text-white py-4">
+    <div class="container">
+        <span class="ba-eyebrow">Hospitality Operations</span>
+        <h1 class="h2 fw-bold mb-1">Staff Front-Desk Dashboard</h1>
+        <p class="text-light opacity-75 small mb-0">Manage check-ins, check-outs, and live room availability statuses.</p>
+    </div>
+</section>
+
+<section class="container py-4">
+    <!-- KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon"><i class="bi bi-box-arrow-in-right"></i></div>
+                <div>
+                    <div class="small text-muted">Pending Arrivals</div>
+                    <div class="h4 fw-bold mb-0">{{ summary.arrivals_count }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon"><i class="bi bi-key"></i></div>
+                <div>
+                    <div class="small text-muted">Active Check-Ins</div>
+                    <div class="h4 fw-bold mb-0">{{ summary.active_stays }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon"><i class="bi bi-stars"></i></div>
+                <div>
+                    <div class="small text-muted">Rooms Cleaning</div>
+                    <div class="h4 fw-bold mb-0">{{ summary.cleaning_count }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon"><i class="bi bi-check2-square"></i></div>
+                <div>
+                    <div class="small text-muted">Rooms Available</div>
+                    <div class="h4 fw-bold mb-0">{{ summary.available_count }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guest Reservations Check-In / Check-Out -->
+    <div class="ba-card p-4 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+            <div>
+                <h4 class="fw-bold mb-0">Customer Reservations</h4>
+                <p class="small text-muted mb-0">Process guest check-ins and check-outs in real time.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <input type="text" class="form-control form-control-sm" style="width: 220px;" placeholder="Search guest or room..." data-table-search="#staff-bookings-table">
+                <form method="GET" action="{{ url_for('staff.dashboard') }}" class="d-flex gap-2">
+                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Statuses</option>
+                        {% for st in booking_statuses %}
+                            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="staff-bookings-table" class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Guest</th>
+                        <th>Room</th>
+                        <th>Stay Dates</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bookings %}
+                        <tr>
+                            <td class="font-monospace small">{{ b.booking_id }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ b.guest_name }}</div>
+                                <div class="small text-muted">{{ b.guest_email }}</div>
+                            </td>
+                            <td>{{ b.room_name }} <span class="text-muted small">(#{{ b.room_number }})</span></td>
+                            <td class="small">{{ b.check_in }} &rarr; {{ b.check_out }} ({{ b.nights }}n)</td>
+                            <td class="fw-semibold">{{ currency }}{{ "%.2f"|format(b.total_price) }}</td>
+                            <td><span class="status-badge status-{{ b.status|lower|replace(' ', '-') }}">{{ b.status }}</span></td>
+                            <td class="text-end">
+                                {% if b.status == 'Confirmed' %}
+                                    <form method="POST" action="{{ url_for('staff.checkin_booking', booking_id=b.booking_id) }}" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-success">
+                                            <i class="bi bi-door-open me-1"></i>Check In
+                                        </button>
+                                    </form>
+                                {% elif b.status == 'Checked-In' %}
+                                    <form method="POST" action="{{ url_for('staff.checkout_booking', booking_id=b.booking_id) }}" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-warning">
+                                            <i class="bi bi-box-arrow-right me-1"></i>Check Out
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <span class="small text-muted">Completed</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No reservations match the selected filter.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Room Status & Availability Manager -->
+    <div class="ba-card p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+            <div>
+                <h4 class="fw-bold mb-0">Room Availability &amp; Housekeeping Status</h4>
+                <p class="small text-muted mb-0">Update room readiness immediately across the booking engine.</p>
+            </div>
+            <input type="text" class="form-control form-control-sm" style="width: 220px;" placeholder="Filter rooms..." data-table-search="#staff-rooms-table">
+        </div>
+
+        <div class="table-responsive">
+            <table id="staff-rooms-table" class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Room #</th>
+                        <th>Suite Name</th>
+                        <th>Category</th>
+                        <th>Rate / Night</th>
+                        <th>Current Status</th>
+                        <th class="text-end">Update Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rooms %}
+                        <tr>
+                            <td class="fw-bold">#{{ r.room_number }}</td>
+                            <td>{{ r.name }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ r.category }}</span></td>
+                            <td>{{ currency }}{{ "%.2f"|format(r.price_per_night) }}</td>
+                            <td><span class="status-badge status-{{ r.status|lower }}">{{ r.status }}</span></td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('staff.update_room_status', room_id=r.room_id) }}" class="d-inline-flex gap-2 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="status" class="form-select form-select-sm" style="width: 150px;">
+                                        {% for st in room_statuses %}
+                                            <option value="{{ st }}" {% if r.status == st %}selected{% endif %}>{{ st }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-navy">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

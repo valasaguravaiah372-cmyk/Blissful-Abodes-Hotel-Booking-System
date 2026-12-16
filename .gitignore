@@ -1,0 +1,31 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables and secrets (NEVER commit .env!)
+.env
+.env.local
+*.pem
+*.key
+
+# Flask instance & local testing DB
+instance/
+.webassets-cache
+*.db
+*.sqlite3
+
+# Logs & local database backups (never commit user data!)
+*.log
+logs/
+backups/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.idea/

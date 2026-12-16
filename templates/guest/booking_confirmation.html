@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Booking Confirmation {{ booking.booking_id }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="ba-card p-4 p-lg-5 print-receipt">
+                <div class="text-center mb-4">
+                    <div class="kpi-icon mx-auto mb-3" style="width: 64px; height: 64px; font-size: 1.8rem;">
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                    </div>
+                    <span class="ba-eyebrow">Official Reservation Confirmation</span>
+                    <h1 class="h2 fw-bold mb-1">Thank You, {{ booking.guest_name }}!</h1>
+                    <p class="text-muted mb-0">
+                        Your stay at {{ app_name }} is recorded under reference
+                        <strong class="font-monospace text-dark">{{ booking.booking_id }}</strong>.
+                    </p>
+                </div>
+
+                <div class="bg-ivory rounded-3 p-4 border mb-4">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <div class="small text-muted text-uppercase fw-bold">Suite Reserved</div>
+                            <div class="fw-bold">{{ booking.room_name }} (#{{ booking.room_number }})</div>
+                            <div class="small text-muted">{{ booking.room_category }}</div>
+                        </div>
+                        <div class="col-sm-6 text-sm-end">
+                            <div class="small text-muted text-uppercase fw-bold">Reservation Status</div>
+                            <span class="status-badge status-{{ booking.status|lower|replace(' ', '-') }} mt-1">{{ booking.status }}</span>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="small text-muted">Check-In</div>
+                            <div class="fw-bold">{{ booking.check_in }}</div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="small text-muted">Check-Out</div>
+                            <div class="fw-bold">{{ booking.check_out }}</div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="small text-muted">Duration</div>
+                            <div class="fw-bold">{{ booking.nights }} Night{% if booking.nights != 1 %}s{% endif %}</div>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <div class="small text-muted">Guests</div>
+                            <div class="fw-bold">{{ booking.guests_count }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="fw-bold text-uppercase small text-muted mb-3">Itemized Charges</h6>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>{{ booking.nights }} night(s) &times; {{ currency }}{{ "%.2f"|format(booking.nightly_rate) }}</span>
+                        <span>{{ currency }}{{ "%.2f"|format(booking.subtotal) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Hospitality Taxes &amp; Fees ({{ (tax_rate * 100)|int }}%)</span>
+                        <span>{{ currency }}{{ "%.2f"|format(booking.tax_amount) }}</span>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between fs-5 fw-bold">
+                        <span>Total Confirmed</span>
+                        <span class="text-gold">{{ currency }}{{ "%.2f"|format(booking.total_price) }}</span>
+                    </div>
+                </div>
+
+                {% if booking.special_requests %}
+                    <div class="alert alert-light border small mb-4">
+                        <strong>Special Requests:</strong> {{ booking.special_requests }}
+                    </div>
+                {% endif %}
+
+                <div class="d-flex flex-wrap justify-content-between gap-2 no-print">
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('guest.bookings') }}" class="btn btn-gold">
+                            <i class="bi bi-calendar2-check me-1"></i>My Bookings
+                        </a>
+                        <a href="{{ url_for('guest.rooms') }}" class="btn btn-outline-gold">
+                            Explore More Rooms
+                        </a>
+                    </div>
+                    <button type="button" class="btn btn-navy" onclick="window.print()">
+                        <i class="bi bi-printer me-1"></i>Print Receipt
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: blissful-abodes
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 2 --bind 0.0.0.0:$PORT --timeout 60 app:app
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "False"
+      - key: HTTPS_ENABLED
+        value: "True"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: AWS_DEFAULT_REGION
+        value: ap-southeast-2
+      - key: AWS_REGION
+        value: ap-southeast-2
+      - key: DYNAMODB_TABLE_NAME
+        value: Hotels
+      - key: SNS_ENABLED
+        value: "True"
+      - key: SNS_SMS_ENABLED
+        value: "False"
+      - key: ADMIN_EMAIL
+        value: admin@blissfulabodes.com
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: SNS_TOPIC_ARN
+        sync: false

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} - {{ title }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-5 my-5 text-center">
+    <div class="ba-card p-5 mx-auto" style="max-width: 560px;">
+        <span class="ba-eyebrow">Error {{ code }}</span>
+        <h1 class="display-5 fw-bold mb-3">{{ title }}</h1>
+        <p class="text-muted mb-4">{{ message }}</p>
+        <div class="d-flex justify-content-center gap-3">
+            <a href="{{ url_for('main.index') }}" class="btn btn-gold">
+                <i class="bi bi-house-door me-1"></i>Back to Home
+            </a>
+            <a href="{{ url_for('guest.rooms') }}" class="btn btn-outline-gold">
+                Browse Rooms
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

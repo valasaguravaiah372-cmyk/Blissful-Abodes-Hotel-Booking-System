@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <linearGradient id="oceanSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2c3e66"/>
+      <stop offset="55%" stop-color="#d88c6f"/>
+      <stop offset="100%" stop-color="#f7c873"/>
+    </linearGradient>
+    <linearGradient id="marble" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8f6f2"/>
+      <stop offset="100%" stop-color="#e5dfd3"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#marble)"/>
+  <!-- Balcony Coastal Panorama -->
+  <rect x="55" y="70" width="490" height="500" rx="6" fill="url(#oceanSky)" stroke="#1e293b" stroke-width="10"/>
+  <rect x="55" y="390" width="490" height="180" fill="#1f4e78"/>
+  <circle cx="300" cy="310" r="52" fill="#ffe28a" opacity="0.9"/>
+  <line x1="55" y1="470" x2="545" y2="470" stroke="#c8a45d" stroke-width="5"/>
+  <!-- Floor -->
+  <rect x="0" y="610" width="1200" height="190" fill="#d8cbb8"/>
+  <!-- Deluxe Marble Accent Wall -->
+  <rect x="595" y="70" width="550" height="540" fill="#ebe4d8" stroke="#c8a45d" stroke-width="3"/>
+  <!-- Headboard & King Bed -->
+  <rect x="635" y="320" width="470" height="230" rx="12" fill="#1e293b"/>
+  <rect x="655" y="445" width="430" height="205" rx="14" fill="#ffffff" stroke="#d5cab8" stroke-width="2"/>
+  <rect x="680" y="395" width="175" height="68" rx="12" fill="#ffffff"/>
+  <rect x="885" y="395" width="175" height="68" rx="12" fill="#ffffff"/>
+  <rect x="715" y="422" width="110" height="42" rx="10" fill="#c8a45d"/>
+  <rect x="915" y="422" width="110" height="42" rx="10" fill="#c8a45d"/>
+  <rect x="655" y="555" width="430" height="56" fill="#a8863d"/>
+  <!-- Pendant Lights -->
+  <line x1="695" y1="0" x2="695" y2="230" stroke="#c8a45d" stroke-width="3"/>
+  <circle cx="695" cy="245" r="24" fill="#ffe29a"/>
+  <line x1="1045" y1="0" x2="1045" y2="230" stroke="#c8a45d" stroke-width="3"/>
+  <circle cx="1045" cy="245" r="24" fill="#ffe29a"/>
+</svg>

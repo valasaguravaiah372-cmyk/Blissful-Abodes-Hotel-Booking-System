@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <linearGradient id="royal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#131c31"/>
+      <stop offset="100%" stop-color="#22304d"/>
+    </linearGradient>
+    <radialGradient id="chandelierGlow" cx="50%" cy="22%" r="40%">
+      <stop offset="0%" stop-color="#ffe8a3" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#131c31" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#royal)"/>
+  <rect width="1200" height="800" fill="url(#chandelierGlow)"/>
+  <!-- Grand Marble Floor -->
+  <polygon points="0,580 1200,580 1200,800 0,800" fill="#efe9df"/>
+  <rect x="210" y="610" width="780" height="150" rx="12" fill="#d9cbb4" stroke="#c8a45d" stroke-width="3"/>
+  <!-- Arched Terrace Windows -->
+  <path d="M120 580 L120 260 A110 110 0 0 1 340 260 L340 580 Z" fill="#1f3557" stroke="#c8a45d" stroke-width="6"/>
+  <path d="M860 580 L860 260 A110 110 0 0 1 1080 260 L1080 580 Z" fill="#1f3557" stroke="#c8a45d" stroke-width="6"/>
+  <!-- Crystal Chandelier -->
+  <line x1="600" y1="0" x2="600" y2="120" stroke="#c8a45d" stroke-width="5"/>
+  <ellipse cx="600" cy="145" rx="115" ry="26" fill="none" stroke="#f5d57a" stroke-width="6"/>
+  <ellipse cx="600" cy="180" rx="75" ry="18" fill="none" stroke="#f5d57a" stroke-width="4"/>
+  <circle cx="520" cy="145" r="9" fill="#fff3c4"/>
+  <circle cx="600" cy="145" r="11" fill="#fff3c4"/>
+  <circle cx="680" cy="145" r="9" fill="#fff3c4"/>
+  <!-- Presidential Canopy Bed -->
+  <rect x="375" y="255" width="450" height="335" fill="#2c241d" stroke="#c8a45d" stroke-width="5"/>
+  <rect x="405" y="425" width="390" height="190" rx="14" fill="#ffffff"/>
+  <rect x="430" y="375" width="155" height="60" rx="10" fill="#ffffff"/>
+  <rect x="615" y="375" width="155" height="60" rx="10" fill="#ffffff"/>
+  <rect x="405" y="535" width="390" height="55" fill="#c8a45d"/>
+</svg>

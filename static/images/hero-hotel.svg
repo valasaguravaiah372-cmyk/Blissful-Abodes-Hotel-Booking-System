@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0b132b"/>
+      <stop offset="48%" stop-color="#1c2541"/>
+      <stop offset="78%" stop-color="#6b4e3d"/>
+      <stop offset="100%" stop-color="#c8a45d"/>
+    </linearGradient>
+    <linearGradient id="pool" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1b3b5a"/>
+      <stop offset="100%" stop-color="#091526"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="62%" r="45%">
+      <stop offset="0%" stop-color="#f6d365" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#0b132b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+  <!-- Distant horizon mountains -->
+  <path d="M0 530 Q300 450 620 510 T1240 490 T1600 520 L1600 620 L0 620 Z" fill="#131c33" opacity="0.8"/>
+  <!-- Luxury Resort Wing Left & Right -->
+  <rect x="190" y="310" width="420" height="270" rx="6" fill="#182238"/>
+  <rect x="990" y="310" width="420" height="270" rx="6" fill="#182238"/>
+  <!-- Grand Central Pavilion -->
+  <rect x="570" y="210" width="460" height="370" rx="8" fill="#1f2c47"/>
+  <polygon points="540,215 800,130 1060,215" fill="#121a2e" stroke="#c8a45d" stroke-width="3"/>
+  <!-- Glowing Warm Hotel Windows -->
+  <g fill="#f5cf76" opacity="0.92">
+    <rect x="230" y="345" width="70" height="45" rx="4"/>
+    <rect x="325" y="345" width="70" height="45" rx="4"/>
+    <rect x="420" y="345" width="70" height="45" rx="4"/>
+    <rect x="515" y="345" width="40" height="45" rx="4"/>
+    <rect x="230" y="425" width="70" height="45" rx="4"/>
+    <rect x="325" y="425" width="70" height="45" rx="4"/>
+    <rect x="420" y="425" width="70" height="45" rx="4"/>
+    <rect x="1030" y="345" width="70" height="45" rx="4"/>
+    <rect x="1125" y="345" width="70" height="45" rx="4"/>
+    <rect x="1220" y="345" width="70" height="45" rx="4"/>
+    <rect x="1315" y="345" width="60" height="45" rx="4"/>
+    <rect x="1030" y="425" width="70" height="45" rx="4"/>
+    <rect x="1125" y="425" width="70" height="45" rx="4"/>
+    <rect x="1220" y="425" width="70" height="45" rx="4"/>
+    <!-- Central Atrium Arches -->
+    <path d="M630 580 L630 350 A60 60 0 0 1 750 350 L750 580 Z"/>
+    <path d="M775 580 L775 350 A60 60 0 0 1 895 350 L895 580 Z"/>
+    <path d="M920 580 L920 350 A45 45 0 0 1 1005 350 L1005 580 Z"/>
+    <rect x="635" y="245" width="95" height="50" rx="4"/>
+    <rect x="752" y="245" width="95" height="50" rx="4"/>
+    <rect x="870" y="245" width="95" height="50" rx="4"/>
+  </g>
+  <!-- Travertine Terrace -->
+  <rect x="0" y="580" width="1600" height="75" fill="#2a2f3d"/>
+  <line x1="0" y1="580" x2="1600" y2="580" stroke="#c8a45d" stroke-width="3"/>
+  <!-- Infinity Pool & Reflections -->
+  <rect x="0" y="655" width="1600" height="245" fill="url(#pool)"/>
+  <g fill="#f5cf76" opacity="0.22">
+    <rect x="630" y="675" width="120" height="14" rx="7"/>
+    <rect x="775" y="675" width="120" height="14" rx="7"/>
+    <rect x="650" y="715" width="95" height="10" rx="5"/>
+    <rect x="790" y="715" width="95" height="10" rx="5"/>
+    <rect x="230" y="685" width="260" height="8" rx="4"/>
+    <rect x="1030" y="685" width="260" height="8" rx="4"/>
+  </g>
+  <!-- Palm Silhouettes -->
+  <g fill="#090e1c">
+    <path d="M95 585 Q115 430 130 330 Q95 340 55 365 Q95 320 130 315 Q90 280 50 285 Q100 265 138 302 Q150 245 190 235 Q165 275 152 308 Q195 295 230 315 Q185 318 148 332 Q132 440 118 585 Z"/>
+    <path d="M1480 585 Q1465 440 1450 340 Q1410 325 1370 335 Q1405 310 1445 315 Q1415 270 1375 265 Q1425 255 1455 300 Q1480 250 1520 250 Q1490 285 1472 315 Q1520 315 1555 340 Q1505 335 1468 345 Q1485 450 1502 585 Z"/>
+  </g>
+</svg>

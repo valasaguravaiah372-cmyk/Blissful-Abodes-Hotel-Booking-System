@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Manage Reservations | {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="bg-navy text-white py-4">
+    <div class="container">
+        <span class="ba-eyebrow">Admin Operations</span>
+        <h1 class="h2 fw-bold mb-1">All Hotel Reservations</h1>
+        <p class="text-light opacity-75 small mb-0">Inspect, filter, and manage every booking across the property.</p>
+    </div>
+</section>
+
+<section class="container py-4">
+    <div class="ba-card p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+            <h5 class="fw-bold mb-0">Reservations ({{ bookings|length }})</h5>
+            <div class="d-flex flex-wrap gap-2">
+                <input type="text" class="form-control form-control-sm" style="width: 220px;" placeholder="Search reservations..." data-table-search="#admin-bookings-table">
+                <form method="GET" action="{{ url_for('admin.bookings') }}">
+                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Statuses</option>
+                        {% for st in booking_statuses %}
+                            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="admin-bookings-table" class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Guest</th>
+                        <th>Room</th>
+                        <th>Check-In / Out</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th class="text-end">Update Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bookings %}
+                        <tr>
+                            <td class="font-monospace small">{{ b.booking_id }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ b.guest_name }}</div>
+                                <div class="small text-muted">{{ b.guest_email }}</div>
+                            </td>
+                            <td>{{ b.room_name }} <span class="text-muted small">(#{{ b.room_number }})</span></td>
+                            <td class="small">{{ b.check_in }} &rarr; {{ b.check_out }} ({{ b.nights }}n)</td>
+                            <td class="fw-semibold">{{ currency }}{{ "%.2f"|format(b.total_price) }}</td>
+                            <td><span class="status-badge status-{{ b.status|lower|replace(' ', '-') }}">{{ b.status }}</span></td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('admin.update_booking_status', booking_id=b.booking_id) }}" class="d-inline-flex gap-2 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="status" class="form-select form-select-sm" style="width: 145px;">
+                                        {% for st in booking_statuses %}
+                                            <option value="{{ st }}" {% if b.status == st %}selected{% endif %}>{{ st }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-navy">Apply</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No reservations found.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

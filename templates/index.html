@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}{{ app_name }} | Five-Star Luxury Hotel &amp; Sanctuary{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="ba-hero" style="background-image: url('{{ url_for('static', filename='images/hero-hotel.svg') }}');">
+    <div class="container ba-hero-content">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <span class="ba-eyebrow">Five-Star Coastal Sanctuary</span>
+                <h1 class="display-4 fw-bold mb-3">Experience Unrivaled Serenity at {{ app_name }}</h1>
+                <p class="lead text-light opacity-90 mb-4" style="max-width: 630px;">
+                    Handcrafted suites, private garden villas, and sunlit ocean panoramas designed for restorative escapes and unforgettable stays.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{{ url_for('guest.rooms') }}" class="btn btn-gold btn-lg px-4">
+                        <i class="bi bi-compass me-2"></i>Explore Suites
+                    </a>
+                    {% if not current_user %}
+                        <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light btn-lg px-4">
+                            <i class="bi bi-person-plus me-2"></i>Join Guest Club
+                        </a>
+                    {% elif current_user.role == 'guest' %}
+                        <a href="{{ url_for('guest.bookings') }}" class="btn btn-outline-light btn-lg px-4">
+                            <i class="bi bi-calendar2-check me-2"></i>View My Stays
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Floating Booking Search Bar -->
+<section class="container ba-search-floating">
+    <div class="ba-search-card">
+        <form action="{{ url_for('guest.rooms') }}" method="GET" class="row g-3 align-items-end">
+            <div class="col-md-6 col-lg-3">
+                <label for="home_check_in" class="form-label small fw-bold text-uppercase text-muted">Check-In Date</label>
+                <input type="date" id="home_check_in" name="check_in" class="form-control" required>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label for="home_check_out" class="form-label small fw-bold text-uppercase text-muted">Check-Out Date</label>
+                <input type="date" id="home_check_out" name="check_out" class="form-control" required>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label for="home_category" class="form-label small fw-bold text-uppercase text-muted">Room Category</label>
+                <select id="home_category" name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in room_categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label for="home_guests" class="form-label small fw-bold text-uppercase text-muted">Guests</label>
+                <select id="home_guests" name="guests" class="form-select">
+                    <option value="1">1 Guest</option>
+                    <option value="2" selected>2 Guests</option>
+                    <option value="3">3 Guests</option>
+                    <option value="4">4 Guests</option>
+                    <option value="6">6 Guests</option>
+                </select>
+            </div>
+            <div class="col-lg-2 d-grid">
+                <button type="submit" class="btn btn-gold">
+                    <i class="bi bi-search me-1"></i>Search
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- Signature Amenities -->
+<section class="container py-5 mt-3">
+    <div class="row g-4 text-center">
+        <div class="col-md-3 col-6 fade-up">
+            <div class="ba-card p-4 h-100">
+                <div class="kpi-icon mx-auto mb-3"><i class="bi bi-water"></i></div>
+                <h6 class="fw-bold mb-1">Infinity Horizon Pool</h6>
+                <p class="small text-muted mb-0">Heated oceanfront pool open sunrise to midnight.</p>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 fade-up">
+            <div class="ba-card p-4 h-100">
+                <div class="kpi-icon mx-auto mb-3"><i class="bi bi-cup-hot"></i></div>
+                <h6 class="fw-bold mb-1">Artisanal Dining</h6>
+                <p class="small text-muted mb-0">Chef-curated coastal cuisine and private terrace service.</p>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 fade-up">
+            <div class="ba-card p-4 h-100">
+                <div class="kpi-icon mx-auto mb-3"><i class="bi bi-lightning-charge"></i></div>
+                <h6 class="fw-bold mb-1">Instant Cloud Booking</h6>
+                <p class="small text-muted mb-0">Real-time availability lock with zero double-bookings.</p>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 fade-up">
+            <div class="ba-card p-4 h-100">
+                <div class="kpi-icon mx-auto mb-3"><i class="bi bi-bell"></i></div>
+                <h6 class="fw-bold mb-1">Live SNS Alerts</h6>
+                <p class="small text-muted mb-0">Instant reservation confirmations via AWS SNS.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Rooms & Suites -->
+<section class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4">
+        <div>
+            <span class="text-uppercase small fw-bold text-gold">Curated Accommodations</span>
+            <h2 class="fw-bold mb-0">Featured Rooms &amp; Suites</h2>
+        </div>
+        <a href="{{ url_for('guest.rooms') }}" class="btn btn-outline-gold mt-3 mt-md-0">
+            View All Rooms <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+
+    {% if featured_rooms %}
+        <div class="row g-4">
+            {% for room in featured_rooms %}
+                {% set img_src = room.image_url if room.image_url.startswith('http') else url_for('static', filename=room.image_url if room.image_url.startswith('images/') else 'images/' + room.image_url) %}
+                <div class="col-md-6 col-lg-4 fade-up">
+                    <article class="room-card">
+                        <div class="room-card-img-wrap">
+                            <img src="{{ img_src }}" alt="{{ room.name }}" class="room-card-img">
+                            <span class="room-category-pill">{{ room.category }}</span>
+                            <span class="room-price-pill">{{ currency }}{{ "%.0f"|format(room.price_per_night) }} / night</span>
+                        </div>
+                        <div class="p-4 d-flex flex-column flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="fw-bold mb-0">{{ room.name }}</h5>
+                                <span class="badge bg-light text-dark border">Room {{ room.room_number }}</span>
+                            </div>
+                            <p class="small text-muted mb-3">{{ room.description[:110] }}{% if room.description|length > 110 %}...{% endif %}</p>
+                            <div class="d-flex flex-wrap gap-2 mb-4">
+                                <span class="amenity-chip"><i class="bi bi-people"></i>Up to {{ room.capacity }}</span>
+                                <span class="amenity-chip"><i class="bi bi-moon-stars"></i>{{ room.bed_type }}</span>
+                                <span class="amenity-chip"><i class="bi bi-aspect-ratio"></i>{{ room.size_sqft }} sq ft</span>
+                            </div>
+                            <div class="mt-auto d-grid">
+                                <a href="{{ url_for('guest.room_detail', room_id=room.room_id) }}" class="btn btn-navy">
+                                    View Details &amp; Book
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="ba-card p-5 text-center">
+            <i class="bi bi-building fs-1 text-gold mb-3 d-block"></i>
+            <h5 class="fw-bold">No Rooms Loaded Yet</h5>
+            <p class="text-muted mb-0">Connect DynamoDB and run the seed script in Step 6 to showcase luxury suites here.</p>
+        </div>
+    {% endif %}
+</section>
+
+<!-- Why Blissful Abodes CTA -->
+<section class="container my-5">
+    <div class="ba-card bg-navy text-white p-4 p-lg-5 border-0">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <span class="text-uppercase small fw-bold text-gold">Seamless Hospitality</span>
+                <h2 class="fw-bold mt-1 mb-2">Ready for Your Next Coastal Escape?</h2>
+                <p class="mb-0 text-light opacity-75">
+                    Reserve directly with instant DynamoDB availability verification, transparent pricing, and complimentary 24-hour cancellation.
+                </p>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <a href="{{ url_for('guest.rooms') }}" class="btn btn-gold btn-lg px-4">
+                    <i class="bi bi-calendar-heart me-2"></i>Reserve Your Stay
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

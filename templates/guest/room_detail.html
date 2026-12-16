@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ room.name }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+{% set img_src = room.image_url if room.image_url.startswith('http') else url_for('static', filename=room.image_url if room.image_url.startswith('images/') else 'images/' + room.image_url) %}
+
+<section class="container py-4 py-lg-5">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}" class="text-decoration-none">Home</a></li>
+            <li class="breadcrumb-item"><a href="{{ url_for('guest.rooms') }}" class="text-decoration-none">Rooms</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ room.name }}</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <!-- Room Details Column -->
+        <div class="col-lg-7">
+            <div class="ba-card overflow-hidden mb-4">
+                <div class="position-relative" style="max-height: 430px; overflow: hidden;">
+                    <img src="{{ img_src }}" alt="{{ room.name }}" class="w-100" style="height: 430px; object-fit: cover;">
+                    <span class="room-category-pill">{{ room.category }}</span>
+                </div>
+                <div class="p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <span class="text-uppercase small fw-bold text-gold">Suite #{{ room.room_number }}</span>
+                            <h1 class="h2 fw-bold mb-0">{{ room.name }}</h1>
+                        </div>
+                        <span class="status-badge status-{{ room.status|lower }}">{{ room.status }}</span>
+                    </div>
+
+                    <div class="row g-3 my-3 p-3 rounded-3 bg-ivory">
+                        <div class="col-4 text-center">
+                            <i class="bi bi-people fs-4 text-gold d-block"></i>
+                            <div class="small fw-bold">{{ room.capacity }} Guests</div>
+                        </div>
+                        <div class="col-4 text-center border-start border-end">
+                            <i class="bi bi-moon-stars fs-4 text-gold d-block"></i>
+                            <div class="small fw-bold">{{ room.bed_type }}</div>
+                        </div>
+                        <div class="col-4 text-center">
+                            <i class="bi bi-aspect-ratio fs-4 text-gold d-block"></i>
+                            <div class="small fw-bold">{{ room.size_sqft }} sq ft</div>
+                        </div>
+                    </div>
+
+                    <h5 class="fw-bold mt-4 mb-2">Suite Overview</h5>
+                    <p class="text-muted mb-4">{{ room.description }}</p>
+
+                    <h5 class="fw-bold mb-3">Included Luxury Amenities</h5>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for amenity in room.amenities %}
+                            <span class="amenity-chip"><i class="bi bi-check2"></i>{{ amenity }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reservation Form Column -->
+        <div class="col-lg-5">
+            <div class="ba-card p-4 sticky-top" style="top: 90px;">
+                <div class="d-flex justify-content-between align-items-baseline border-bottom pb-3 mb-3">
+                    <div>
+                        <span class="h3 fw-bold mb-0">{{ currency }}{{ "%.2f"|format(room.price_per_night) }}</span>
+                        <span class="text-muted small">/ night</span>
+                    </div>
+                    <span class="small text-muted">+ {{ (tax_rate * 100)|int }}% hospitality tax</span>
+                </div>
+
+                {% if availability_message %}
+                    <div class="alert {% if is_available %}alert-success{% else %}alert-warning{% endif %} small py-2 mb-3">
+                        <i class="bi {% if is_available %}bi-check-circle{% else %}bi-exclamation-triangle{% endif %} me-1"></i>
+                        {{ availability_message }}
+                    </div>
+                {% endif %}
+
+                {% if room.status == 'Maintenance' %}
+                    <div class="alert alert-danger small">
+                        This suite is currently under maintenance and cannot be booked right now.
+                    </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('guest.book_room', room_id=room.room_id) }}" data-prevent-double-submit="true">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label for="booking_check_in" class="form-label small fw-bold">Check-In Date</label>
+                            <input type="date" id="booking_check_in" name="check_in" class="form-control" value="{{ check_in }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="booking_check_out" class="form-label small fw-bold">Check-Out Date</label>
+                            <input type="date" id="booking_check_out" name="check_out" class="form-control" value="{{ check_out }}" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="guests_count" class="form-label small fw-bold">Number of Guests</label>
+                        <select id="guests_count" name="guests_count" class="form-select" required>
+                            {% for n in range(1, room.capacity + 1) %}
+                                <option value="{{ n }}" {% if guests|string == n|string %}selected{% endif %}>{{ n }} Guest{% if n > 1 %}s{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="special_requests" class="form-label small fw-bold">Special Requests (Optional)</label>
+                        <textarea id="special_requests" name="special_requests" class="form-control" rows="2" placeholder="Late arrival, hypoallergenic pillows, airport transfer..."></textarea>
+                    </div>
+
+                    <!-- Dynamic Cost Summary -->
+                    <div id="booking-price-summary"
+                         class="bg-ivory rounded-3 p-3 mb-4 border"
+                         data-price="{{ room.price_per_night }}"
+                         data-tax-rate="{{ tax_rate }}"
+                         data-currency="{{ currency }}">
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span>Stay Duration</span>
+                            <strong id="calc-nights">0 nights</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span>Room Subtotal</span>
+                            <span id="calc-subtotal">{{ currency }}0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span>Taxes &amp; Fees ({{ (tax_rate * 100)|int }}%)</span>
+                            <span id="calc-tax">{{ currency }}0.00</span>
+                        </div>
+                        <hr class="my-2">
+                        <div class="d-flex justify-content-between fw-bold fs-6">
+                            <span>Total Price</span>
+                            <span id="calc-total" class="text-gold">{{ currency }}0.00</span>
+                        </div>
+                    </div>
+
+                    {% if current_user %}
+                        {% if current_user.role == 'guest' %}
+                            <div class="d-grid">
+                                <button id="confirm-booking-btn" type="submit" class="btn btn-gold btn-lg" {% if room.status == 'Maintenance' %}disabled{% endif %}>
+                                    <i class="bi bi-calendar-check me-2"></i>Confirm Reservation
+                                </button>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-info small mb-0">
+                                Signed in as <strong>{{ current_user.role|title }}</strong>. Guest bookings must be made from a Guest account.
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="d-grid gap-2">
+                            <a href="{{ url_for('auth.login', next=request.full_path) }}" class="btn btn-gold btn-lg">
+                                <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to Book This Room
+                            </a>
+                            <a href="{{ url_for('auth.register') }}" class="btn btn-outline-gold">
+                                Create a Guest Account
+                            </a>
+                        </div>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

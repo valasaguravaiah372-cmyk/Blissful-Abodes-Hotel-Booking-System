@@ -1,0 +1,16 @@
+[Unit]
+Description=Gunicorn instance to serve Blissful Abodes Hotel Booking System
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/var/www/blissful-abodes
+Environment="PATH=/var/www/blissful-abodes/.venv/bin"
+EnvironmentFile=/var/www/blissful-abodes/.env
+ExecStart=/var/www/blissful-abodes/.venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8000 --timeout 60 app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

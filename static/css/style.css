@@ -1,0 +1,492 @@
+/* ============================================================
+   Blissful Abodes - Luxury Hotel Booking System Stylesheet
+   ============================================================ */
+
+:root {
+    --ba-navy: #0f172a;
+    --ba-navy-soft: #1e293b;
+    --ba-gold: #c8a45d;
+    --ba-gold-dark: #a8863d;
+    --ba-gold-light: #f6efe0;
+    --ba-ivory: #faf8f4;
+    --ba-white: #ffffff;
+    --ba-text: #1f2937;
+    --ba-muted: #64748b;
+    --ba-border: #e5e7eb;
+    --ba-shadow-sm: 0 6px 20px rgba(15, 23, 42, 0.06);
+    --ba-shadow-md: 0 14px 36px rgba(15, 23, 42, 0.1);
+    --ba-shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.16);
+    --ba-radius: 14px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--ba-ivory);
+    color: var(--ba-text);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+h1, h2, h3, h4, .font-serif {
+    font-family: "Playfair Display", Georgia, serif;
+    letter-spacing: -0.01em;
+}
+
+.text-gold {
+    color: var(--ba-gold) !important;
+}
+
+.bg-navy {
+    background-color: var(--ba-navy) !important;
+}
+
+.bg-ivory {
+    background-color: var(--ba-ivory) !important;
+}
+
+/* ---------------- Navbar ---------------- */
+.ba-navbar {
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(200, 164, 93, 0.22);
+    padding: 0.8rem 0;
+    transition: all 0.3s ease;
+    z-index: 1030;
+}
+
+.ba-brand {
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: var(--ba-white) !important;
+    letter-spacing: 0.02em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.ba-brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--ba-gold), var(--ba-gold-dark));
+    color: var(--ba-navy);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.ba-navbar .nav-link {
+    color: rgba(255, 255, 255, 0.86) !important;
+    font-weight: 500;
+    font-size: 0.92rem;
+    padding: 0.45rem 0.78rem !important;
+    border-radius: 8px;
+    white-space: nowrap;
+    transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.ba-navbar .nav-link:hover,
+.ba-navbar .nav-link.active {
+    color: var(--ba-gold) !important;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* ---------------- Buttons ---------------- */
+.btn-gold {
+    background: linear-gradient(135deg, var(--ba-gold), var(--ba-gold-dark));
+    color: var(--ba-navy);
+    border: none;
+    font-weight: 600;
+    padding: 0.65rem 1.35rem;
+    border-radius: 10px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.btn-gold.btn-sm {
+    padding: 0.32rem 0.75rem;
+    border-radius: 8px;
+}
+
+.btn-gold.btn-lg {
+    padding: 0.75rem 1.5rem;
+}
+
+.btn-gold:hover {
+    color: var(--ba-navy);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(200, 164, 93, 0.35);
+    filter: brightness(1.05);
+}
+
+.btn-outline-gold {
+    color: var(--ba-gold-dark);
+    border: 1.5px solid var(--ba-gold);
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 0.6rem 1.25rem;
+    transition: all 0.2s ease;
+}
+
+.btn-outline-gold:hover {
+    background-color: var(--ba-gold);
+    color: var(--ba-navy);
+}
+
+.btn-navy {
+    background-color: var(--ba-navy);
+    color: var(--ba-white);
+    border: none;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 0.65rem 1.35rem;
+    transition: all 0.2s ease;
+}
+
+.btn-navy:hover {
+    background-color: var(--ba-navy-soft);
+    color: var(--ba-white);
+    transform: translateY(-1px);
+}
+
+/* ---------------- Hero Section ---------------- */
+.ba-hero {
+    position: relative;
+    min-height: 580px;
+    display: flex;
+    align-items: center;
+    background-color: var(--ba-navy);
+    background-size: cover;
+    background-position: center;
+    color: var(--ba-white);
+    padding: 4.5rem 0 6.5rem;
+    overflow: hidden;
+}
+
+.ba-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        115deg,
+        rgba(15, 23, 42, 0.86) 0%,
+        rgba(15, 23, 42, 0.62) 55%,
+        rgba(15, 23, 42, 0.45) 100%
+    );
+}
+
+.ba-hero-content {
+    position: relative;
+    z-index: 2;
+}
+
+.ba-eyebrow {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ba-gold);
+    background: rgba(200, 164, 93, 0.14);
+    border: 1px solid rgba(200, 164, 93, 0.35);
+    padding: 0.38rem 0.9rem;
+    border-radius: 999px;
+    margin-bottom: 1.1rem;
+}
+
+/* ---------------- Search Widget ---------------- */
+.ba-search-floating {
+    position: relative;
+    z-index: 5;
+    margin-top: -3.5rem;
+}
+
+.ba-search-card {
+    background: var(--ba-white);
+    border-radius: 18px;
+    box-shadow: var(--ba-shadow-lg);
+    border: 1px solid rgba(200, 164, 93, 0.24);
+    padding: 1.5rem 1.75rem;
+}
+
+.ba-search-card .form-control,
+.ba-search-card .form-select,
+.ba-search-card .btn {
+    height: 48px;
+    font-size: 0.95rem;
+}
+
+/* ---------------- Cards & Room Cards ---------------- */
+.ba-card {
+    background: var(--ba-white);
+    border: 1px solid var(--ba-border);
+    border-radius: var(--ba-radius);
+    box-shadow: var(--ba-shadow-sm);
+    transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.ba-card:hover {
+    box-shadow: var(--ba-shadow-md);
+}
+
+.room-card {
+    background: var(--ba-white);
+    border: 1px solid var(--ba-border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--ba-shadow-sm);
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.room-card:hover {
+    transform: translateY(-6px);
+    box-shadow: var(--ba-shadow-lg);
+    border-color: rgba(200, 164, 93, 0.5);
+}
+
+.room-card-img-wrap {
+    position: relative;
+    height: 230px;
+    overflow: hidden;
+    background-color: #e2e8f0;
+}
+
+.room-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.55s ease;
+}
+
+.room-card:hover .room-card-img {
+    transform: scale(1.06);
+}
+
+.room-price-pill {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    background: rgba(15, 23, 42, 0.88);
+    color: var(--ba-gold);
+    padding: 0.38rem 0.8rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    backdrop-filter: blur(6px);
+}
+
+.room-category-pill {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--ba-navy);
+    padding: 0.28rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.amenity-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background-color: var(--ba-gold-light);
+    color: #70551d;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.32rem 0.7rem;
+    border-radius: 999px;
+}
+
+/* ---------------- Status Badges ---------------- */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.status-available,
+.status-confirmed {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.status-occupied,
+.status-checked-in {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.status-cleaning,
+.status-checked-out {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.status-maintenance,
+.status-cancelled {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+/* ---------------- Dashboard Stat Cards ---------------- */
+.kpi-card {
+    background: var(--ba-white);
+    border-radius: 16px;
+    border: 1px solid var(--ba-border);
+    padding: 1.35rem 1.45rem;
+    box-shadow: var(--ba-shadow-sm);
+    height: 100%;
+    transition: transform 0.25s ease;
+}
+
+.kpi-card:hover {
+    transform: translateY(-3px);
+}
+
+.kpi-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    background-color: var(--ba-gold-light);
+    color: var(--ba-gold-dark);
+}
+
+/* ---------------- Auth Pages ---------------- */
+.auth-wrapper {
+    min-height: calc(100vh - 160px);
+    display: flex;
+    align-items: center;
+    padding: 3rem 0;
+}
+
+.auth-card {
+    background: var(--ba-white);
+    border-radius: 20px;
+    box-shadow: var(--ba-shadow-lg);
+    border: 1px solid rgba(200, 164, 93, 0.25);
+    overflow: hidden;
+}
+
+.auth-side-panel {
+    background: linear-gradient(155deg, var(--ba-navy) 0%, #1e293b 100%);
+    color: var(--ba-white);
+    padding: 2.75rem;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+/* ---------------- Animations ---------------- */
+.fade-up {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.fade-up.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* ---------------- Footer ---------------- */
+.ba-footer {
+    background-color: var(--ba-navy);
+    color: rgba(255, 255, 255, 0.78);
+    border-top: 1px solid rgba(200, 164, 93, 0.25);
+    padding: 3rem 0 1.75rem;
+    margin-top: 4rem;
+}
+
+.ba-footer a {
+    color: rgba(255, 255, 255, 0.78);
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.ba-footer a:hover {
+    color: var(--ba-gold);
+}
+
+/* ---------------- Tables & Forms ---------------- */
+.form-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--ba-gold);
+    box-shadow: 0 0 0 0.2rem rgba(200, 164, 93, 0.22);
+}
+
+.table thead th {
+    background-color: #f8fafc;
+    color: var(--ba-navy);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 2px solid var(--ba-border);
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
+}
+
+.table tbody td {
+    vertical-align: middle;
+}
+
+@media (max-width: 767.98px) {
+    .ba-hero {
+        min-height: 460px;
+        padding: 3.25rem 0 5rem;
+    }
+
+    .ba-search-floating {
+        margin-top: -2.25rem;
+    }
+}
+
+@media print {
+    .ba-navbar,
+    .ba-footer,
+    .no-print {
+        display: none !important;
+    }
+
+    body {
+        background: #ffffff !important;
+    }
+
+    .print-receipt {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+    }
+}

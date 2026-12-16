@@ -1,0 +1,45 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "BlissfulAbodesDynamoDBList",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:ListTables"
+            ],
+            "Resource": "*"
+        },
+        {
+            "Sid": "BlissfulAbodesDynamoDBTablesAndGSIs",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:CreateTable",
+                "dynamodb:DescribeTable",
+                "dynamodb:GetItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem",
+                "dynamodb:Query",
+                "dynamodb:Scan"
+            ],
+            "Resource": [
+                "arn:aws:dynamodb:ap-southeast-2:842718155914:table/Hotels_Users",
+                "arn:aws:dynamodb:ap-southeast-2:842718155914:table/Hotels_Users/index/*",
+                "arn:aws:dynamodb:ap-southeast-2:842718155914:table/Hotels_Rooms",
+                "arn:aws:dynamodb:ap-southeast-2:842718155914:table/Hotels_Rooms/index/*",
+                "arn:aws:dynamodb:ap-southeast-2:842718155914:table/Hotels_Bookings",
+                "arn:aws:dynamodb:ap-southeast-2:842718155914:table/Hotels_Bookings/index/*"
+            ]
+        },
+        {
+            "Sid": "BlissfulAbodesSNSPublish",
+            "Effect": "Allow",
+            "Action": [
+                "sns:Publish",
+                "sns:GetTopicAttributes",
+                "sns:ListSubscriptionsByTopic"
+            ],
+            "Resource": "arn:aws:sns:ap-southeast-2:842718155914:BlissfulabodesNotifications"
+        }
+    ]
+}
