@@ -73,8 +73,11 @@
                                 </div>
                             </div>
 
-                            <div class="mb-4">
-                                <label for="login_password" class="form-label fw-semibold">Password</label>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label for="login_password" class="form-label fw-semibold mb-0">Password</label>
+                                    <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none text-gold fw-semibold">Forgot password?</a>
+                                </div>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
                                     <input type="password" id="login_password" name="password" class="form-control form-control-lg" placeholder="Enter your password" required>

@@ -1,14 +1,14 @@
 """Booking statistics and revenue analytics for the Admin dashboard."""
 
 from collections import defaultdict
-from database import dynamodb
+from database import repository as db
 
 
 def get_admin_analytics() -> dict:
     """Compute revenue, occupancy, account totals, and category performance."""
-    rooms = dynamodb.list_rooms()
-    bookings = dynamodb.list_bookings()
-    users = dynamodb.list_users()
+    rooms = db.list_rooms()
+    bookings = db.list_bookings()
+    users = db.list_users()
 
     total_rooms = len(rooms)
     available_rooms = sum(1 for r in rooms if r.get("status") == "Available")

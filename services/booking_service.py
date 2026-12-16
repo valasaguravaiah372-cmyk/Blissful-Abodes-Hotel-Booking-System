@@ -4,8 +4,9 @@ from datetime import date, datetime, timezone
 import logging
 import threading
 import uuid
-from config import Config
-from database import dynamodb
+from config import Config, reload_runtime_settings
+from database import repository as db
+from services import email_service
 from services.security import parse_iso_date
 
 logger = logging.getLogger(__name__)
@@ -14,7 +15,16 @@ ACTIVE_RESERVATION_STATUSES = {"Confirmed", "Checked-In"}
 
 
 def _send_booking_notification(event_type: str, booking: dict) -> None:
-    """Dispatch AWS SNS topic + optional guest SMS notifications safely."""
+    """Dispatch SMTP booking emails (primary) and optional AWS SNS alerts safely."""
+    try:
+        email_service.send_booking_emails(event_type, booking)
+    except Exception as exc:
+        logger.warning("SMTP email dispatch failed (booking preserved): %s", exc)
+
+    cfg = reload_runtime_settings()
+    if not cfg["sns_enabled"]:
+        return
+
     try:
         from services import sns_service
 
@@ -30,7 +40,7 @@ def _send_booking_notification(event_type: str, booking: dict) -> None:
                 ),
                 dedup_id=booking.get("booking_id"),
             )
-            guest_user = dynamodb.get_user_by_id(booking.get("user_id", ""))
+            guest_user = db.get_user_by_id(booking.get("user_id", ""))
             if guest_user and guest_user.get("phone"):
                 sms_text = (
                     f"Blissful Abodes: Booking {booking.get('booking_id')} confirmed for "
@@ -39,9 +49,9 @@ def _send_booking_notification(event_type: str, booking: dict) -> None:
                 )
                 sns_service.send_sms_notification(guest_user["phone"], sms_text)
     except ImportError:
-        logger.info("SNS service not initialized yet; skipping notification for %s.", booking.get("booking_id"))
+        logger.info("SNS service not initialized; skipping optional SNS for %s.", booking.get("booking_id"))
     except Exception as exc:
-        logger.warning("SNS notification failed (booking preserved): %s", exc)
+        logger.warning("Optional SNS notification failed (booking preserved): %s", exc)
 
 
 def is_room_available_for_dates(
@@ -62,13 +72,13 @@ def is_room_available_for_dates(
     if (req_end - req_start).days > 60:
         return False, "Single reservations cannot exceed 60 nights."
 
-    room = dynamodb.get_room_by_id(room_id)
+    room = db.get_room_by_id(room_id)
     if not room:
         return False, "Selected room does not exist."
     if room.get("status") == "Maintenance":
         return False, "This room is currently under maintenance."
 
-    existing_bookings = dynamodb.list_bookings_by_room(room_id)
+    existing_bookings = db.list_bookings_by_room(room_id)
     for b in existing_bookings:
         if b.get("status") not in ACTIVE_RESERVATION_STATUSES:
             continue
@@ -101,7 +111,7 @@ def create_reservation(
     except (TypeError, ValueError):
         return False, "Please select a valid number of guests.", None
 
-    room = dynamodb.get_room_by_id(room_id)
+    room = db.get_room_by_id(room_id)
     if not room:
         return False, "Room not found.", None
 
@@ -116,7 +126,7 @@ def create_reservation(
 
     with _booking_lock:
         # Explicit duplicate submission guard for the same guest, suite, and exact dates
-        existing_guest_bookings = dynamodb.list_bookings_by_user(user["user_id"])
+        existing_guest_bookings = db.list_bookings_by_user(user["user_id"])
         for existing in existing_guest_bookings:
             if (
                 existing.get("status") in ACTIVE_RESERVATION_STATUSES
@@ -165,7 +175,7 @@ def create_reservation(
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        dynamodb.create_booking(booking_doc)
+        db.create_booking(booking_doc)
 
     _send_booking_notification("BOOKING_CONFIRMED", booking_doc)
     return (
@@ -177,14 +187,14 @@ def create_reservation(
 
 def get_guest_bookings(user_id: str) -> list[dict]:
     """Return a guest's bookings sorted newest-first."""
-    bookings = dynamodb.list_bookings_by_user(user_id)
+    bookings = db.list_bookings_by_user(user_id)
     bookings.sort(key=lambda b: b.get("created_at", ""), reverse=True)
     return bookings
 
 
 def get_booking_for_guest(booking_id: str, user_id: str) -> dict | None:
     """Return a single booking only if it belongs to the specified guest."""
-    booking = dynamodb.get_booking_by_id(booking_id)
+    booking = db.get_booking_by_id(booking_id)
     if not booking or booking.get("user_id") != user_id:
         return None
     return booking
@@ -192,7 +202,7 @@ def get_booking_for_guest(booking_id: str, user_id: str) -> dict | None:
 
 def get_all_bookings(status_filter: str = "") -> list[dict]:
     """Return all hotel bookings, optionally filtered by status."""
-    bookings = dynamodb.list_bookings()
+    bookings = db.list_bookings()
     if status_filter:
         bookings = [b for b in bookings if b.get("status") == status_filter]
     bookings.sort(key=lambda b: b.get("created_at", ""), reverse=True)
@@ -201,14 +211,14 @@ def get_all_bookings(status_filter: str = "") -> list[dict]:
 
 def cancel_guest_booking(booking_id: str, user_id: str) -> tuple[bool, str]:
     """Allow a guest to cancel their own Confirmed reservation."""
-    booking = dynamodb.get_booking_by_id(booking_id)
+    booking = db.get_booking_by_id(booking_id)
     if not booking or booking.get("user_id") != user_id:
         return False, "Reservation not found."
 
     if booking.get("status") != "Confirmed":
         return False, f"Cannot cancel a reservation with status '{booking.get('status')}'."
 
-    dynamodb.update_booking_status(booking_id, "Cancelled")
+    db.update_booking_status(booking_id, "Cancelled")
     booking["status"] = "Cancelled"
     _send_booking_notification("BOOKING_CANCELLED", booking)
     return True, f"Reservation {booking_id} has been cancelled."
@@ -216,14 +226,14 @@ def cancel_guest_booking(booking_id: str, user_id: str) -> tuple[bool, str]:
 
 def check_in_booking(booking_id: str) -> tuple[bool, str]:
     """Mark a Confirmed booking as Checked-In and set room status to Occupied."""
-    booking = dynamodb.get_booking_by_id(booking_id)
+    booking = db.get_booking_by_id(booking_id)
     if not booking:
         return False, "Reservation not found."
     if booking.get("status") != "Confirmed":
         return False, "Only Confirmed reservations can be checked in."
 
-    dynamodb.update_booking_status(booking_id, "Checked-In")
-    dynamodb.update_room(booking["room_id"], {"status": "Occupied"})
+    db.update_booking_status(booking_id, "Checked-In")
+    db.update_room(booking["room_id"], {"status": "Occupied"})
     booking["status"] = "Checked-In"
     _send_booking_notification("GUEST_CHECKED_IN", booking)
     return True, f"Guest {booking['guest_name']} checked into room #{booking['room_number']}."
@@ -231,14 +241,14 @@ def check_in_booking(booking_id: str) -> tuple[bool, str]:
 
 def check_out_booking(booking_id: str) -> tuple[bool, str]:
     """Mark a Checked-In booking as Checked-Out and set room status to Cleaning."""
-    booking = dynamodb.get_booking_by_id(booking_id)
+    booking = db.get_booking_by_id(booking_id)
     if not booking:
         return False, "Reservation not found."
     if booking.get("status") != "Checked-In":
         return False, "Only Checked-In reservations can be checked out."
 
-    dynamodb.update_booking_status(booking_id, "Checked-Out")
-    dynamodb.update_room(booking["room_id"], {"status": "Cleaning"})
+    db.update_booking_status(booking_id, "Checked-Out")
+    db.update_room(booking["room_id"], {"status": "Cleaning"})
     booking["status"] = "Checked-Out"
     _send_booking_notification("GUEST_CHECKED_OUT", booking)
     return (
@@ -251,19 +261,19 @@ def admin_set_booking_status(booking_id: str, new_status: str) -> tuple[bool, st
     """Allow an administrator to update any reservation's status."""
     if new_status not in Config.BOOKING_STATUSES:
         return False, "Invalid booking status."
-    booking = dynamodb.get_booking_by_id(booking_id)
+    booking = db.get_booking_by_id(booking_id)
     if not booking:
         return False, "Reservation not found."
 
-    dynamodb.update_booking_status(booking_id, new_status)
+    db.update_booking_status(booking_id, new_status)
     if new_status == "Checked-In":
-        dynamodb.update_room(booking["room_id"], {"status": "Occupied"})
+        db.update_room(booking["room_id"], {"status": "Occupied"})
     elif new_status == "Checked-Out":
-        dynamodb.update_room(booking["room_id"], {"status": "Cleaning"})
+        db.update_room(booking["room_id"], {"status": "Cleaning"})
     elif new_status == "Cancelled":
-        room = dynamodb.get_room_by_id(booking["room_id"])
+        room = db.get_room_by_id(booking["room_id"])
         if room and room.get("status") == "Occupied":
-            dynamodb.update_room(booking["room_id"], {"status": "Available"})
+            db.update_room(booking["room_id"], {"status": "Available"})
 
     booking["status"] = new_status
     _send_booking_notification(f"BOOKING_{new_status.upper().replace('-', '_')}", booking)

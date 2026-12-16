@@ -1,26 +1,28 @@
 # Blissful Abodes — Cloud-Based Hotel Booking System
 
-A modern, full-stack luxury hotel booking platform built with **Python Flask**, **Bootstrap 5**, **HTML5/CSS3/JS**, and **AWS Cloud Services** (**DynamoDB**, **SNS**, **IAM**, and **EC2**).
+A modern, full-stack luxury hotel booking platform built with **Python Flask**, **Bootstrap 5**, **HTML5/CSS3/JS**, **PostgreSQL (Neon Free)** / **SQLite**, and **SMTP Email Notifications** (with optional AWS DynamoDB & SNS support).
 
 ---
 
-## Architecture Overview
+## Zero-Budget Production Architecture (`₹0 / $0` Monthly Cost)
 
 ```mermaid
 flowchart LR
-    U["Guest / Staff / Admin Browser"] -->|"HTTPS / HTTP (443 / 80)"| N["Nginx Reverse Proxy (EC2)"]
-    N -->|"/static/*"| S["Static CSS / JS / Images"]
-    N -->|"Proxy -> 127.0.0.1:8000"| G["Gunicorn + Flask App"]
-    G -->|"IAM Role: BlissfulAbodesEC2Role"| DB["AWS DynamoDB (Users, Rooms, Bookings)"]
-    G -->|"IAM Role: BlissfulAbodesEC2Role"| SNS["AWS SNS (BlissfulAbodesNotifications)"]
+    U["Guest / Staff / Admin Browser"] -->|"HTTPS (443)"| R["Render Free Web Service (Gunicorn + Flask)"]
+    R -->|"psycopg + SSL (DATABASE_URL)"| PG["Neon PostgreSQL Free (or SQLite fallback)"]
+    R -->|"SMTP TLS (smtplib)"| SMTP["Free SMTP Email (Guest Confirmations, Admin Alerts, Password Reset)"]
 ```
+
+- **Hosting:** Render Free (`$0/month`) running `gunicorn --workers 2 --bind 0.0.0.0:$PORT --timeout 60 app:app`
+- **Primary Database:** Neon PostgreSQL Free (`DATABASE_URL`), or automatic **SQLite** fallback (`instance/blissful_abodes.db`) for zero-config local development — **no AWS credentials required**.
+- **Optional AWS Integration:** Existing `database/dynamodb.py` and `services/sns_service.py` remain intact when `DB_BACKEND=dynamodb` or `SNS_ENABLED=True` is explicitly set.
 
 ---
 
 ## Core Modules & Features
 
 ### Guest Module
-- Registration, sign-in, sign-out, and **Profile Management** (`/profile` + password change)
+- Registration, sign-in, sign-out, **Profile Management** (`/profile`), and **Forgot / Reset Password** (`/forgot-password`)
 - Luxury homepage with floating date/category/guest search bar (`/`)
 - Room browsing with multi-criteria search & availability filtering (`/rooms`)
 - Room showcase with live nights + 12% hospitality tax calculator (`/rooms/<room_id>`)
@@ -43,45 +45,10 @@ flowchart LR
 
 ## Security Controls
 - **Password Hashing:** Salted `pbkdf2:sha256` via Werkzeug
-- **CSRF Protection:** Per-session cryptographically random token verified with `hmac.compare_digest` on every state-changing request
+- **Single-Use Expiring Reset Tokens:** SHA-256 hashed tokens stored in `password_resets`
+- **CSRF Protection:** Per-session cryptographically random token verified with `hmac.compare_digest`
 - **Role-Based Access Control (RBAC):** `@role_required(...)` decorators + dedicated portal login enforcement
-- **Secure Cookies & Headers:** `HttpOnly`, `SameSite=Lax`, optional `Secure` when `HTTPS_ENABLED=True`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`
-- **Least-Privilege AWS IAM:** Scoped strictly to `BlissfulAbodes_*` DynamoDB tables/GSIs and `BlissfulAbodesNotifications` SNS topic (`deploy/iam-policy.json`)
-
----
-
-## Project Structure
-
-```text
-blissful-abodes/
-├── app.py                        # Flask app factory, logging, CSRF & security headers
-├── config.py                     # Environment config & hotel business constants
-├── requirements.txt              # Python dependencies (Flask, boto3, Gunicorn, Waitress)
-├── .env.example                  # Safe environment template
-├── .gitignore
-├── README.md
-├── database/
-│   ├── dynamodb.py               # DynamoDB table definitions, Decimal conversion & CRUD
-│   └── seed_data.py              # Idempotent table creator & sample hotel data seeder
-├── services/
-│   ├── security.py               # Password hashing, CSRF, input validation & RBAC
-│   ├── auth_service.py           # Auth, registration & profile management
-│   ├── room_service.py           # Room search, filtering & CRUD
-│   ├── booking_service.py        # Overlap/duplicate prevention & reservation lifecycle
-│   ├── user_service.py           # Admin user/staff management
-│   ├── analytics_service.py      # Revenue & occupancy analytics
-│   └── sns_service.py            # AWS SNS booking, staff & admin notifications
-├── routes/
-│   ├── main_routes.py            # Homepage (/) & health endpoint (/health)
-│   ├── auth_routes.py            # Login portals, register, logout & profile
-│   ├── guest_routes.py           # Rooms, booking, confirmation receipt & history
-│   ├── staff_routes.py           # Staff dashboard, check-in/out & room status
-│   └── admin_routes.py           # Admin analytics, room CRUD, users & bookings
-├── templates/                    # Bootstrap 5 + Jinja2 HTML templates
-├── static/                       # Custom CSS, JS & luxury hotel SVG artwork
-├── deploy/                       # IAM policy, systemd unit, Nginx conf & EC2 bootstrap
-└── tests/                        # Automated end-to-end test suite
-```
+- **Secure Cookies & Headers:** `HttpOnly`, `SameSite=Lax`, `Secure` when `HTTPS_ENABLED=True`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`
 
 ---
 
@@ -94,13 +61,13 @@ blissful-abodes/
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Copy .env.example to .env and add your IAM dev keys + SNS Topic ARN
+# 3. Copy .env.example to .env (no AWS keys required!)
 Copy-Item .env.example .env
 
-# 4. Create DynamoDB tables & seed sample data
+# 4. Initialize database tables & seed sample data (SQLite by default, or PostgreSQL if DATABASE_URL is set)
 python -m database.seed_data
 
-# 5. Run automated tests (uses in-memory DynamoDB mock)
+# 5. Run automated tests
 python -m unittest discover -s tests -v
 
 # 6. Run locally
@@ -109,16 +76,24 @@ python app.py
 
 Open `http://127.0.0.1:5000` in your browser.
 
-### Sample Seeded Accounts
+### Sample Seeded Accounts (change defaults in production!)
 - **Admin (`/admin/login`):** `admin@blissfulabodes.com` / `Admin@1234`
 - **Staff (`/staff/login`):** `staff@blissfulabodes.com` / `Staff@1234`
 - **Guest (`/login`):** `guest@blissfulabodes.com` / `Guest@1234`
 
 ---
 
-## AWS Production Deployment Summary
+## Render Free Deployment (`$0 / ₹0` per month)
 
-1. **IAM:** Create policy from `deploy/iam-policy.json` (`BlissfulAbodesAppPolicy`) and attach to EC2 IAM role **`BlissfulAbodesEC2Role`**.
-2. **SNS:** Create Standard topic **`BlissfulAbodesNotifications`**, add Email subscription, and click **Confirm subscription**.
-3. **EC2:** Launch Ubuntu 24.04 LTS (`t2.micro`/`t3.micro`) with `BlissfulAbodesEC2Role` attached and Security Group inbound rules for SSH (`22`, My IP), HTTP (`80`), and HTTPS (`443`).
-4. **Deploy:** Copy project to `/var/www/blissful-abodes`, run `deploy/ec2-setup.sh` (or configure `systemd` + Nginx manually), verify `http://<EC2_IP>/health?check=aws`, and enable HTTPS via Certbot (`sudo certbot --nginx -d yourdomain.com`).
+1. Push repository to GitHub (`.env` and `backups/` stay excluded via `.gitignore`).
+2. Create a free PostgreSQL database on **Neon** (`https://neon.tech`, `$0/month`) and copy its `postgresql://...` connection string.
+3. In **Render Dashboard**, deploy using **Blueprint** (`render.yaml`) or a **Python 3 Web Service (Free Plan)**:
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `gunicorn --workers 2 --bind 0.0.0.0:$PORT --timeout 60 app:app`
+   - **Health Check Path:** `/health`
+4. Add environment variables in Render Dashboard:
+   - `DATABASE_URL` = your Neon PostgreSQL connection string *(optional: if omitted, SQLite runs as ephemeral fallback)*
+   - `SECRET_KEY` = auto-generated or long random string
+   - `FLASK_ENV` = `production`, `FLASK_DEBUG` = `False`, `HTTPS_ENABLED` = `True`
+   - **Optional SMTP Email** (`SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS=True`, `ADMIN_EMAIL`) for booking confirmation emails, admin alerts, and password resets.
+5. Verify live health at `https://<your-app>.onrender.com/health`.

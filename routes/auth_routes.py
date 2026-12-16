@@ -1,9 +1,9 @@
-"""Authentication routes for Guest, Staff, and Admin portals."""
+"""Authentication routes for Guest, Staff, Admin portals and password resets."""
 
 import logging
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
-from database import dynamodb
-from services import auth_service
+from database import repository as db
+from services import auth_service, email_service
 from services.security import login_required
 
 logger = logging.getLogger(__name__)
@@ -22,9 +22,9 @@ def _render_login(
     db_connected: bool | None = None,
     db_status_message: str | None = None,
 ):
-    """Render the login page with live DynamoDB connection status."""
+    """Render the login page with live active database connection status."""
     if db_connected is None or db_status_message is None:
-        db_connected, db_status_message = dynamodb.verify_dynamodb_connection()
+        db_connected, db_status_message = db.verify_database_connection()
     return render_template(
         "auth/login.html",
         portal=portal,
@@ -55,7 +55,7 @@ def _handle_portal_login(portal: str, form_action_endpoint: str, default_redirec
                 email=email, password=password, expected_role=portal
             )
         except Exception as exc:
-            friendly = dynamodb.get_friendly_dynamodb_error(exc)
+            friendly = db.get_friendly_database_error(exc)
             logger.warning("Database error during login: %s", exc)
             flash(friendly, "warning")
             return _render_login(
@@ -67,12 +67,13 @@ def _handle_portal_login(portal: str, form_action_endpoint: str, default_redirec
             )
         if not ok or not user:
             flash(message, "danger")
+            db_ok, db_msg = db.verify_database_connection()
             return _render_login(
                 portal,
                 form_action_endpoint,
                 next_url,
-                db_connected=True,
-                db_status_message="AWS DynamoDB Connected Successfully",
+                db_connected=db_ok,
+                db_status_message=db_msg,
             )
 
         session.clear()
@@ -125,7 +126,7 @@ def register():
             )
         except Exception as exc:
             logger.warning("Database error during registration: %s", exc)
-            flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+            flash(db.get_friendly_database_error(exc), "warning")
             return render_template("auth/register.html")
         if not ok:
             flash(message, "danger")
@@ -135,6 +136,48 @@ def register():
         return redirect(url_for("auth.login"))
 
     return render_template("auth/register.html")
+
+
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    """Request a password reset link when SMTP email is configured."""
+    if session.get("user_id"):
+        return redirect(url_for("auth.profile"))
+
+    smtp_ready = email_service.is_smtp_configured()
+    if request.method == "POST":
+        email = request.form.get("email", "")
+        ok, message = auth_service.request_password_reset(
+            email=email,
+            build_reset_url=lambda tok: url_for("auth.reset_password", token=tok, _external=True),
+        )
+        flash(message, "success" if ok else "warning")
+        return redirect(url_for("auth.forgot_password"))
+
+    return render_template("auth/forgot_password.html", smtp_configured=smtp_ready)
+
+
+@auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token: str):
+    """Reset password using a valid single-use email token."""
+    valid, msg, _ = auth_service.validate_password_reset_token(token)
+    if not valid:
+        flash(msg, "danger")
+        return redirect(url_for("auth.forgot_password"))
+
+    if request.method == "POST":
+        ok, reset_msg = auth_service.reset_password_with_token(
+            raw_token=token,
+            new_password=request.form.get("new_password", ""),
+            confirm_password=request.form.get("confirm_password", ""),
+        )
+        if not ok:
+            flash(reset_msg, "danger")
+            return render_template("auth/reset_password.html", token=token)
+        flash(reset_msg, "success")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/reset_password.html", token=token)
 
 
 @auth_bp.route("/logout")

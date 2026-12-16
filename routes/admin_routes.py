@@ -2,7 +2,7 @@
 
 import logging
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from database import dynamodb
+from database import repository as db
 from services import analytics_service, booking_service, room_service, user_service
 from services.security import get_current_user, role_required
 
@@ -31,8 +31,8 @@ def dashboard():
     try:
         analytics = analytics_service.get_admin_analytics()
     except Exception as exc:
-        logger.warning("Admin dashboard DynamoDB error: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Admin dashboard database error: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
     return render_template("admin/dashboard.html", analytics=analytics)
 
 
@@ -44,8 +44,8 @@ def rooms():
     try:
         all_rooms = room_service.get_all_rooms()
     except Exception as exc:
-        logger.warning("Admin rooms DynamoDB error: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Admin rooms database error: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
     return render_template("admin/rooms.html", rooms=all_rooms)
 
 
@@ -84,8 +84,8 @@ def users():
     try:
         guests, staff_members = user_service.get_users_grouped()
     except Exception as exc:
-        logger.warning("Admin users DynamoDB error: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Admin users database error: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
     return render_template(
         "admin/users.html", guests=guests, staff_members=staff_members
     )
@@ -135,8 +135,8 @@ def bookings():
     try:
         all_bookings = booking_service.get_all_bookings(status_filter=status_filter)
     except Exception as exc:
-        logger.warning("Admin bookings DynamoDB error: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Admin bookings database error: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
     return render_template(
         "admin/bookings.html", bookings=all_bookings, status_filter=status_filter
     )

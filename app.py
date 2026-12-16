@@ -7,6 +7,7 @@ from pathlib import Path
 from flask import Flask, abort, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config, config_by_name
+from database import repository as db
 from routes.admin_routes import admin_bp
 from routes.auth_routes import auth_bp
 from routes.guest_routes import guest_bp
@@ -67,6 +68,13 @@ def create_app(config_name: str | None = None) -> Flask:
             )
 
     _configure_logging(app)
+
+    # Ensure primary SQL database tables and empty-DB defaults exist without failing app boot
+    try:
+        if not app.config.get("TESTING"):
+            db.ensure_initialized(auto_seed=True)
+    except Exception as exc:
+        app.logger.warning("Database initialization deferred: %s", exc)
 
     # Register Blueprints
     app.register_blueprint(main_bp)

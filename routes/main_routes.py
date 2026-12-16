@@ -3,8 +3,9 @@
 import logging
 import os
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
-from database import dynamodb
-from services import room_service, sns_service
+from config import reload_runtime_settings
+from database import dynamodb, repository as db
+from services import email_service, room_service, sns_service
 from services.security import is_valid_email
 
 logger = logging.getLogger(__name__)
@@ -18,8 +19,8 @@ def index():
     try:
         featured_rooms = room_service.get_featured_rooms(limit=6)
     except Exception as exc:
-        logger.warning("Unable to load featured rooms from DynamoDB: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Unable to load featured rooms: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
     return render_template("index.html", featured_rooms=featured_rooms)
 
 
@@ -48,11 +49,24 @@ def contact():
             flash("Please provide a clear subject and message (at least 10 characters).", "danger")
             return render_template("contact.html")
 
-        sns_service.publish_admin_alert(
-            f"Concierge Inquiry: {subject}",
-            f"From: {name} <{email}>\nSubject: {subject}\n\n{message}",
+        sent, email_msg = email_service.send_contact_inquiry_email(
+            name=name, from_email=email, subject=subject, message=message
         )
+        cfg = reload_runtime_settings()
+        if cfg["sns_enabled"]:
+            sns_service.publish_admin_alert(
+                f"Concierge Inquiry: {subject}",
+                f"From: {name} <{email}>\nSubject: {subject}\n\n{message}",
+            )
+
         flash("Thank you for reaching out! Our 24/7 concierge team will reply shortly.", "success")
+        if not sent and not email_service.is_smtp_configured():
+            flash(
+                "Note: Email notification was not dispatched because SMTP is not configured (set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL).",
+                "info",
+            )
+        elif not sent:
+            flash(f"Concierge note: {email_msg}", "warning")
         return redirect(url_for("main.contact"))
 
     return render_template("contact.html")
@@ -66,11 +80,13 @@ def favicon():
 
 @main_bp.route("/health")
 def health():
-    """Return application and optional AWS service health status."""
+    """Return application, active database, and email health status."""
     payload = {
         "status": "ok",
         "app": "Blissful Abodes",
         "environment": os.getenv("FLASK_ENV", "development"),
+        "database": db.check_database_health(),
+        "email": email_service.get_email_status(),
     }
     if request.args.get("check") == "aws":
         payload["dynamodb"] = dynamodb.check_dynamodb_health()

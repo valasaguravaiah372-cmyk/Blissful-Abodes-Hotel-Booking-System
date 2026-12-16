@@ -2,8 +2,8 @@
 
 import logging
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from database import dynamodb
-from services import booking_service, room_service
+from database import repository as db
+from services import booking_service, email_service, room_service
 from services.security import get_current_user, role_required
 
 logger = logging.getLogger(__name__)
@@ -28,8 +28,8 @@ def rooms():
         if warning:
             flash(warning, "warning")
     except Exception as exc:
-        logger.warning("Unable to query rooms from DynamoDB: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Unable to query rooms: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
 
     return render_template("guest/rooms.html", rooms=matching_rooms, filters=filters)
 
@@ -95,6 +95,11 @@ def book_room(room_id: str):
         )
 
     flash(message, "success")
+    if not email_service.is_smtp_configured():
+        flash(
+            "Booking saved! Confirmation emails are inactive because SMTP is not configured (set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL).",
+            "info",
+        )
     return redirect(url_for("guest.booking_confirmation", booking_id=booking["booking_id"]))
 
 

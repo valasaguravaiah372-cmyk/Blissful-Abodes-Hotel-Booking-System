@@ -17,21 +17,25 @@ services:
         value: "True"
       - key: SECRET_KEY
         generateValue: true
-      - key: AWS_DEFAULT_REGION
-        value: ap-southeast-2
-      - key: AWS_REGION
-        value: ap-southeast-2
-      - key: DYNAMODB_TABLE_NAME
-        value: Hotels
-      - key: SNS_ENABLED
-        value: "True"
-      - key: SNS_SMS_ENABLED
-        value: "False"
+      - key: DB_BACKEND
+        value: auto
+      - key: DATABASE_URL
+        sync: false
       - key: ADMIN_EMAIL
         value: admin@blissfulabodes.com
-      - key: AWS_ACCESS_KEY_ID
+      - key: SMTP_HOST
         sync: false
-      - key: AWS_SECRET_ACCESS_KEY
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
         sync: false
-      - key: SNS_TOPIC_ARN
+      - key: SMTP_PASSWORD
         sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: SMTP_USE_TLS
+        value: "True"
+      - key: SNS_ENABLED
+        value: "False"
+      - key: SNS_SMS_ENABLED
+        value: "False"

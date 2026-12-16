@@ -1,30 +1,16 @@
-"""Create DynamoDB tables and seed sample luxury rooms, accounts, and bookings."""
+"""Database schema initializer and idempotent sample hotel data seeder."""
 
 from datetime import date, datetime, timedelta, timezone
 import sys
-from config import Config
-from database import dynamodb
+from config import Config, reload_runtime_settings
+from database import repository as db
 from services.security import hash_password
 
 
-def seed_all() -> int:
-    """Create tables if missing, insert idempotent sample records, and verify connection."""
-    print("Checking AWS DynamoDB connection and creating tables if needed...")
-    try:
-        created_tables = dynamodb.ensure_tables_exist()
-    except Exception as exc:
-        print(f"ERROR: {dynamodb.get_friendly_dynamodb_error(exc)}")
-        return 1
-
-    if created_tables:
-        print(f"Created tables: {', '.join(created_tables)}")
-    else:
-        print("All DynamoDB tables already exist.")
-
-    now_iso = datetime.now(timezone.utc).isoformat()
-
-    # 1. Sample Users (Admin, Staff, Guest)
-    sample_users = [
+def build_sample_users(now_iso: str | None = None) -> list[dict]:
+    """Build default Admin, Staff, and Guest accounts for empty databases."""
+    ts = now_iso or datetime.now(timezone.utc).isoformat()
+    return [
         {
             "user_id": "USR-ADMIN001",
             "full_name": "Eleanor Vance",
@@ -33,7 +19,7 @@ def seed_all() -> int:
             "password_hash": hash_password(Config.DEFAULT_ADMIN_PASSWORD),
             "role": "admin",
             "is_active": True,
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "user_id": "USR-STAFF001",
@@ -43,7 +29,7 @@ def seed_all() -> int:
             "password_hash": hash_password("Staff@1234"),
             "role": "staff",
             "is_active": True,
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "user_id": "USR-GUEST001",
@@ -53,19 +39,15 @@ def seed_all() -> int:
             "password_hash": hash_password("Guest@1234"),
             "role": "guest",
             "is_active": True,
-            "created_at": now_iso,
+            "created_at": ts,
         },
     ]
 
-    users_added = 0
-    for u in sample_users:
-        if not dynamodb.get_user_by_email(u["email"]):
-            dynamodb.create_user(u)
-            users_added += 1
-    print(f"Users seeded: {users_added} new (skipped {len(sample_users) - users_added} existing).")
 
-    # 2. Sample Luxury Rooms
-    sample_rooms = [
+def build_sample_rooms(now_iso: str | None = None) -> list[dict]:
+    """Build default sample luxury suites."""
+    ts = now_iso or datetime.now(timezone.utc).isoformat()
+    return [
         {
             "room_id": "RM-STD101",
             "room_number": "101",
@@ -79,7 +61,7 @@ def seed_all() -> int:
             "image_url": "room-standard.svg",
             "amenities": ["Egyptian Cotton Linens", "Rain Shower", "High-Speed Wi-Fi", "Nespresso Machine"],
             "description": "Sunlit sanctuary with warm oak paneling, plush king bedding, and peaceful courtyard views.",
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "room_id": "RM-DLX201",
@@ -94,7 +76,7 @@ def seed_all() -> int:
             "image_url": "room-deluxe.svg",
             "amenities": ["Private Ocean Balcony", "Soaking Tub", "Smart Room Controls", "Complimentary Breakfast"],
             "description": "Wake up to panoramic coastal sunrises from your private balcony with Italian marble bath finishes.",
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "room_id": "RM-DLX202",
@@ -109,7 +91,7 @@ def seed_all() -> int:
             "image_url": "room-deluxe.svg",
             "amenities": ["Ocean Terrace", "Two Queen Beds", "Minibar", "24/7 Room Service"],
             "description": "Spacious coastal retreat ideal for families or friends seeking ocean breezes and refined comfort.",
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "room_id": "RM-EXE301",
@@ -124,7 +106,7 @@ def seed_all() -> int:
             "image_url": "room-executive.svg",
             "amenities": ["Separate Living Lounge", "Executive Club Access", "Private Workspace", "Chauffeur Transfer"],
             "description": "Corner executive suite featuring a private walnut salon, panoramic bay windows, and club lounge privileges.",
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "room_id": "RM-PRS401",
@@ -139,7 +121,7 @@ def seed_all() -> int:
             "image_url": "room-presidential.svg",
             "amenities": ["Dedicated Butler", "Wraparound Terrace", "Private Dining Room", "In-Suite Spa Bath"],
             "description": "Our crown-jewel penthouse with vaulted ceilings, crystal chandelier, dining salon, and sweeping ocean vistas.",
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "room_id": "RM-VLA501",
@@ -154,20 +136,16 @@ def seed_all() -> int:
             "image_url": "room-villa.svg",
             "amenities": ["Private Plunge Pool", "Tropical Courtyard", "Outdoor Rain Shower", "Teak Sun Deck"],
             "description": "Secluded two-bedroom garden villa opening directly onto your own heated plunge pool and lantern-lit patio.",
-            "created_at": now_iso,
+            "created_at": ts,
         },
     ]
 
-    rooms_added = 0
-    for r in sample_rooms:
-        if not dynamodb.get_room_by_id(r["room_id"]):
-            dynamodb.create_room(r)
-            rooms_added += 1
-    print(f"Rooms seeded: {rooms_added} new (skipped {len(sample_rooms) - rooms_added} existing).")
 
-    # 3. Sample Bookings for Testing Guest, Staff & Admin Dashboards
+def build_sample_bookings(now_iso: str | None = None) -> list[dict]:
+    """Build initial sample bookings for dashboards."""
+    ts = now_iso or datetime.now(timezone.utc).isoformat()
     today = date.today()
-    sample_bookings = [
+    return [
         {
             "booking_id": "BK-SAMPLE01",
             "user_id": "USR-GUEST001",
@@ -187,7 +165,7 @@ def seed_all() -> int:
             "total_price": 1629.60,
             "special_requests": "High floor quiet corner",
             "status": "Checked-In",
-            "created_at": now_iso,
+            "created_at": ts,
         },
         {
             "booking_id": "BK-SAMPLE02",
@@ -208,18 +186,55 @@ def seed_all() -> int:
             "total_price": 1041.60,
             "special_requests": "Sunset champagne setup",
             "status": "Confirmed",
-            "created_at": now_iso,
+            "created_at": ts,
         },
     ]
 
+
+def seed_all() -> int:
+    """Create tables if missing on the active backend, insert idempotent sample records, and verify."""
+    cfg = reload_runtime_settings()
+    backend = cfg["db_backend"]
+    print(f"Checking '{backend}' database connection and creating tables if needed...")
+    try:
+        created_tables = db.ensure_tables_exist()
+    except Exception as exc:
+        print(f"ERROR: {db.get_friendly_database_error(exc)}")
+        return 1
+
+    if created_tables:
+        print(f"Verified/created tables: {', '.join(created_tables)}")
+    else:
+        print("All tables already exist.")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    sample_users = build_sample_users(now_iso)
+    sample_rooms = build_sample_rooms(now_iso)
+    sample_bookings = build_sample_bookings(now_iso)
+
+    users_added = 0
+    for u in sample_users:
+        if not db.get_user_by_email(u["email"]):
+            db.create_user(u)
+            users_added += 1
+    print(f"Users seeded: {users_added} new (skipped {len(sample_users) - users_added} existing).")
+
+    rooms_added = 0
+    for r in sample_rooms:
+        if not db.get_room_by_id(r["room_id"]):
+            db.create_room(r)
+            rooms_added += 1
+    print(f"Rooms seeded: {rooms_added} new (skipped {len(sample_rooms) - rooms_added} existing).")
+
     bookings_added = 0
     for b in sample_bookings:
-        if not dynamodb.get_booking_by_id(b["booking_id"]):
-            dynamodb.create_booking(b)
+        if not db.get_booking_by_id(b["booking_id"]):
+            db.create_booking(b)
             bookings_added += 1
     print(f"Bookings seeded: {bookings_added} new (skipped {len(sample_bookings) - bookings_added} existing).")
-    ok, status_msg = dynamodb.verify_dynamodb_connection()
-    print(status_msg)
+
+    ok, msg = db.verify_database_connection(auto_create_tables=False)
+    print(f"Connection status: {msg}")
     return 0 if ok else 1
 
 

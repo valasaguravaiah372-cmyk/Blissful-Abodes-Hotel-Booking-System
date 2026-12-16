@@ -5,13 +5,14 @@ from datetime import date, timedelta
 import json
 from pathlib import Path
 import re
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from botocore.exceptions import ClientError, NoCredentialsError
 from app import create_app
 from config import Config
-from database import dynamodb
+from database import dynamodb, repository as db
 from services.security import hash_password
 
 CSRF_PATTERN = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
@@ -178,8 +179,19 @@ class InMemoryDynamoStore:
         self.bookings[booking_id]["status"] = status
         return deepcopy(self.bookings[booking_id])
 
-    def verify_dynamodb_connection(self, auto_create_tables=False):
-        return True, "AWS DynamoDB Connected Successfully"
+    def verify_database_connection(self, auto_create_tables=False):
+        return True, "PostgreSQL Cloud Database Connected Successfully"
+
+    def check_database_health(self):
+        return {
+            "backend": "postgresql",
+            "connected": True,
+            "message": "PostgreSQL Cloud Database Connected Successfully",
+            "tables": ["users", "rooms", "bookings", "password_resets"],
+        }
+
+    def get_friendly_database_error(self, exc):
+        return dynamodb.get_friendly_dynamodb_error(exc)
 
 
 class BlissfulAbodesTestCase(unittest.TestCase):
@@ -188,26 +200,40 @@ class BlissfulAbodesTestCase(unittest.TestCase):
     def setUp(self):
         self.store = InMemoryDynamoStore()
         self.patchers = [
-            patch.object(dynamodb, "get_user_by_email", self.store.get_user_by_email),
-            patch.object(dynamodb, "get_user_by_id", self.store.get_user_by_id),
-            patch.object(dynamodb, "create_user", self.store.create_user),
-            patch.object(dynamodb, "list_users", self.store.list_users),
-            patch.object(dynamodb, "update_user_status", self.store.update_user_status),
-            patch.object(dynamodb, "update_user_profile", self.store.update_user_profile),
-            patch.object(dynamodb, "delete_user_by_id", self.store.delete_user_by_id),
-            patch.object(dynamodb, "list_rooms", self.store.list_rooms),
-            patch.object(dynamodb, "get_room_by_id", self.store.get_room_by_id),
-            patch.object(dynamodb, "get_room_by_number", self.store.get_room_by_number),
-            patch.object(dynamodb, "create_room", self.store.create_room),
-            patch.object(dynamodb, "update_room", self.store.update_room),
-            patch.object(dynamodb, "delete_room_by_id", self.store.delete_room_by_id),
-            patch.object(dynamodb, "list_bookings", self.store.list_bookings),
-            patch.object(dynamodb, "list_bookings_by_user", self.store.list_bookings_by_user),
-            patch.object(dynamodb, "list_bookings_by_room", self.store.list_bookings_by_room),
-            patch.object(dynamodb, "get_booking_by_id", self.store.get_booking_by_id),
-            patch.object(dynamodb, "create_booking", self.store.create_booking),
-            patch.object(dynamodb, "update_booking_status", self.store.update_booking_status),
-            patch.object(dynamodb, "verify_dynamodb_connection", self.store.verify_dynamodb_connection),
+            patch.dict(
+                "os.environ",
+                {
+                    "SNS_ENABLED": "False",
+                    "SNS_SMS_ENABLED": "False",
+                    "SMTP_HOST": "",
+                    "SMTP_USERNAME": "",
+                    "SMTP_PASSWORD": "",
+                    "SMTP_FROM_EMAIL": "",
+                },
+            ),
+            patch.object(db, "get_user_by_email", self.store.get_user_by_email),
+            patch.object(db, "get_user_by_id", self.store.get_user_by_id),
+            patch.object(db, "create_user", self.store.create_user),
+            patch.object(db, "list_users", self.store.list_users),
+            patch.object(db, "update_user_status", self.store.update_user_status),
+            patch.object(db, "update_user_profile", self.store.update_user_profile),
+            patch.object(db, "delete_user_by_id", self.store.delete_user_by_id),
+            patch.object(db, "list_rooms", self.store.list_rooms),
+            patch.object(db, "get_room_by_id", self.store.get_room_by_id),
+            patch.object(db, "get_room_by_number", self.store.get_room_by_number),
+            patch.object(db, "create_room", self.store.create_room),
+            patch.object(db, "update_room", self.store.update_room),
+            patch.object(db, "delete_room_by_id", self.store.delete_room_by_id),
+            patch.object(db, "list_bookings", self.store.list_bookings),
+            patch.object(db, "list_bookings_by_user", self.store.list_bookings_by_user),
+            patch.object(db, "list_bookings_by_room", self.store.list_bookings_by_room),
+            patch.object(db, "get_booking_by_id", self.store.get_booking_by_id),
+            patch.object(db, "create_booking", self.store.create_booking),
+            patch.object(db, "update_booking_status", self.store.update_booking_status),
+            patch.object(db, "verify_database_connection", self.store.verify_database_connection),
+            patch.object(db, "check_database_health", self.store.check_database_health),
+            patch.object(db, "get_friendly_database_error", self.store.get_friendly_database_error),
+            patch.object(db, "ensure_initialized", return_value=None),
             patch(
                 "services.booking_service._send_booking_notification",
                 side_effect=lambda event, booking: self.store.sns_events.append((event, booking["booking_id"])),
@@ -552,19 +578,19 @@ class BlissfulAbodesTestCase(unittest.TestCase):
 
         # Verify /admin/login shows the real status message when DB fails
         with patch.object(
-            dynamodb,
-            "verify_dynamodb_connection",
+            db,
+            "verify_database_connection",
             return_value=(False, no_creds_msg),
         ):
             resp = self.client.get("/admin/login")
             self.assertEqual(resp.status_code, 200)
             self.assertIn(b"AWS credentials not found", resp.data)
-            self.assertNotIn(b"AWS DynamoDB Connected Successfully", resp.data)
+            self.assertNotIn(b"Connected Successfully", resp.data)
 
-        # Verify /admin/login shows connected message only when verify_dynamodb_connection is True
+        # Verify /admin/login shows connected message only when verify_database_connection is True
         ok_resp = self.client.get("/admin/login")
         self.assertEqual(ok_resp.status_code, 200)
-        self.assertIn(b"AWS DynamoDB Connected Successfully", ok_resp.data)
+        self.assertIn(b"PostgreSQL Cloud Database Connected Successfully", ok_resp.data)
 
     def test_about_contact_favicon_revenue_and_production_guard(self):
         # Public About, Contact, and Favicon
@@ -689,6 +715,256 @@ class BlissfulAbodesTestCase(unittest.TestCase):
             form_page="/rooms/RM-101",
         )
         self.assertEqual(len(self.store.sns_events), events_before)
+
+
+class ZeroAwsSQLiteAndSmtpTestCase(unittest.TestCase):
+    """Real SQLite + SMTP + Forgot Password integration tests with zero AWS credentials."""
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.sqlite_path = str(Path(self.tmp_dir.name) / "test_hotel.db")
+        self.env_patch = patch.dict(
+            "os.environ",
+            {
+                "DB_BACKEND": "auto",
+                "DATABASE_URL": "",
+                "SQLITE_DB_PATH": self.sqlite_path,
+                "AWS_ACCESS_KEY_ID": "",
+                "AWS_SECRET_ACCESS_KEY": "",
+                "SNS_ENABLED": "False",
+                "SMTP_HOST": "",
+                "SMTP_USERNAME": "",
+                "SMTP_PASSWORD": "",
+                "SMTP_FROM_EMAIL": "",
+                "ADMIN_EMAIL": "admin@blissfulabodes.com",
+                "SECRET_KEY": "test-production-secret-key-at-least-32-chars",
+            },
+        )
+        self.env_patch.start()
+        db._initialized_targets.clear()
+        self.app = create_app("production")
+        self.client = self.app.test_client()
+
+    def tearDown(self):
+        db._initialized_targets.clear()
+        self.env_patch.stop()
+        self.tmp_dir.cleanup()
+
+    def _get_csrf(self, path="/login"):
+        resp = self.client.get(path)
+        match = CSRF_PATTERN.search(resp.data.decode("utf-8"))
+        self.assertIsNotNone(match, f"Expected CSRF token on {path}")
+        return match.group(1)
+
+    def _post_with_csrf(self, url, data=None, form_page="/login"):
+        payload = dict(data or {})
+        payload["csrf_token"] = self._get_csrf(form_page)
+        return self.client.post(url, data=payload, follow_redirects=True)
+
+    def test_zero_aws_health_and_no_aws_credentials_error(self):
+        health_resp = self.client.get("/health")
+        self.assertEqual(health_resp.status_code, 200)
+        body = health_resp.get_json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["database"]["backend"], "sqlite")
+        self.assertTrue(body["database"]["connected"])
+        self.assertFalse(body["email"]["smtp_configured"])
+
+        for portal in ("/login", "/staff/login", "/admin/login"):
+            resp = self.client.get(portal)
+            self.assertEqual(resp.status_code, 200)
+            self.assertNotIn(b"AWS credentials not found", resp.data)
+            self.assertIn(b"SQLite Database Connected Successfully", resp.data)
+
+        # Verify Neon PostgreSQL URL normalization and automatic selection
+        from config import reload_runtime_settings
+
+        with patch.dict(
+            "os.environ",
+            {"DB_BACKEND": "auto", "DATABASE_URL": "postgres://user:pass@neon.example/blissful?sslmode=require"},
+        ):
+            pg_cfg = reload_runtime_settings()
+            self.assertEqual(pg_cfg["db_backend"], "postgresql")
+            self.assertTrue(pg_cfg["database_url"].startswith("postgresql://"))
+
+    def test_end_to_end_guest_admin_booking_and_smtp_disabled_notice(self):
+        # 1. Guest Registration
+        reg_resp = self._post_with_csrf(
+            "/register",
+            data={
+                "full_name": "Priya Nair",
+                "email": "priya@example.com",
+                "phone": "+91 9876543210",
+                "password": "Password@123",
+                "confirm_password": "Password@123",
+            },
+            form_page="/register",
+        )
+        self.assertIn(b"Account created successfully", reg_resp.data)
+
+        # 2. Invalid Guest Login rejected
+        bad_login = self._post_with_csrf(
+            "/login",
+            data={"email": "priya@example.com", "password": "WrongPassword"},
+            form_page="/login",
+        )
+        self.assertIn(b"Invalid email or password", bad_login.data)
+
+        # 3. Valid Guest Sign-In
+        good_login = self._post_with_csrf(
+            "/login",
+            data={"email": "priya@example.com", "password": "Password@123"},
+            form_page="/login",
+        )
+        self.assertIn(b"Welcome back, Priya Nair", good_login.data)
+
+        # 4. Room Browsing
+        rooms_resp = self.client.get("/rooms")
+        self.assertEqual(rooms_resp.status_code, 200)
+        self.assertIn(b"Serenity King Room", rooms_resp.data)
+
+        # 5. Booking Creation & Confirmation without SMTP crashing
+        ci = (date.today() + timedelta(days=5)).isoformat()
+        co = (date.today() + timedelta(days=7)).isoformat()
+        book_resp = self._post_with_csrf(
+            "/rooms/RM-STD101/book",
+            data={"check_in": ci, "check_out": co, "guests_count": "2"},
+            form_page="/rooms/RM-STD101",
+        )
+        self.assertEqual(book_resp.status_code, 200)
+        self.assertIn(b"confirmed!", book_resp.data)
+        self.assertIn(b"SMTP is not configured", book_resp.data)
+
+        # 6. Sign-Out
+        logout_resp = self.client.get("/logout", follow_redirects=True)
+        self.assertIn(b"signed out", logout_resp.data)
+
+        # 7. Admin Login & Dashboard
+        admin_login = self._post_with_csrf(
+            "/admin/login",
+            data={"email": Config.DEFAULT_ADMIN_EMAIL, "password": Config.DEFAULT_ADMIN_PASSWORD},
+            form_page="/admin/login",
+        )
+        self.assertIn(b"Admin Dashboard &amp; Revenue Analytics", admin_login.data)
+
+    def test_forgot_password_and_smtp_email_delivery(self):
+        # Register test guest
+        self._post_with_csrf(
+            "/register",
+            data={
+                "full_name": "Kiran Rao",
+                "email": "kiran@example.com",
+                "phone": "+91 9811112222",
+                "password": "OldPassword@123",
+                "confirm_password": "OldPassword@123",
+            },
+            form_page="/register",
+        )
+
+        # Without SMTP configured: honest warning, no crash
+        unconfigured = self._post_with_csrf(
+            "/forgot-password",
+            data={"email": "kiran@example.com"},
+            form_page="/forgot-password",
+        )
+        self.assertIn(b"SMTP email is not configured", unconfigured.data)
+
+        # With SMTP configured (mocked smtplib.SMTP)
+        sent_messages = []
+
+        class FakeSMTP:
+            def __init__(self, host, port, timeout=15):
+                self.host = host
+                self.port = port
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def ehlo(self):
+                pass
+
+            def starttls(self, context=None):
+                pass
+
+            def login(self, user, password):
+                pass
+
+            def send_message(self, msg):
+                sent_messages.append(msg)
+
+        with patch.dict(
+            "os.environ",
+            {
+                "SMTP_HOST": "smtp.example.com",
+                "SMTP_PORT": "587",
+                "SMTP_USERNAME": "mailer@example.com",
+                "SMTP_PASSWORD": "app-password",
+                "SMTP_FROM_EMAIL": "mailer@example.com",
+                "SMTP_USE_TLS": "True",
+            },
+        ), patch("services.email_service.smtplib.SMTP", FakeSMTP):
+            # Booking confirmation + Admin alert via SMTP
+            self._post_with_csrf(
+                "/login",
+                data={"email": "kiran@example.com", "password": "OldPassword@123"},
+                form_page="/login",
+            )
+            ci = (date.today() + timedelta(days=9)).isoformat()
+            co = (date.today() + timedelta(days=11)).isoformat()
+            self._post_with_csrf(
+                "/rooms/RM-STD101/book",
+                data={"check_in": ci, "check_out": co, "guests_count": "1"},
+                form_page="/rooms/RM-STD101",
+            )
+            recipients = [m["To"] for m in sent_messages]
+            self.assertIn("kiran@example.com", recipients)
+            self.assertIn("admin@blissfulabodes.com", recipients)
+            self.client.get("/logout")
+
+            # Forgot password sends reset link email
+            sent_messages.clear()
+            forgot_resp = self._post_with_csrf(
+                "/forgot-password",
+                data={"email": "kiran@example.com"},
+                form_page="/forgot-password",
+            )
+            self.assertIn(b"password reset link has been sent", forgot_resp.data)
+            self.assertEqual(len(sent_messages), 1)
+            body = sent_messages[0].get_content()
+            token_match = re.search(r"/reset-password/([A-Za-z0-9_-]+)", body)
+            self.assertIsNotNone(token_match)
+            reset_token = token_match.group(1)
+
+            # Complete reset password
+            reset_resp = self._post_with_csrf(
+                f"/reset-password/{reset_token}",
+                data={"new_password": "NewPassword@456", "confirm_password": "NewPassword@456"},
+                form_page=f"/reset-password/{reset_token}",
+            )
+            self.assertIn(b"password has been reset successfully", reset_resp.data)
+
+            # Old password fails, new password works
+            old_try = self._post_with_csrf(
+                "/login",
+                data={"email": "kiran@example.com", "password": "OldPassword@123"},
+                form_page="/login",
+            )
+            self.assertIn(b"Invalid email or password", old_try.data)
+
+            new_try = self._post_with_csrf(
+                "/login",
+                data={"email": "kiran@example.com", "password": "NewPassword@456"},
+                form_page="/login",
+            )
+            self.assertIn(b"Welcome back, Kiran Rao", new_try.data)
+
+            # Reusing same reset token is blocked
+            self.client.get("/logout")
+            reuse_resp = self.client.get(f"/reset-password/{reset_token}", follow_redirects=True)
+            self.assertIn(b"invalid or has already been used", reuse_resp.data)
 
 
 if __name__ == "__main__":

@@ -2,13 +2,13 @@
 
 from datetime import datetime, timezone
 import uuid
-from database import dynamodb
+from database import repository as db
 from services.security import hash_password, is_valid_email, is_valid_phone
 
 
 def get_users_grouped() -> tuple[list[dict], list[dict]]:
     """Return (guests, staff_and_admins) lists sorted by creation date."""
-    users = dynamodb.list_users()
+    users = db.list_users()
     users.sort(key=lambda u: u.get("created_at", ""), reverse=True)
     guests = [u for u in users if u.get("role") == "guest"]
     staff_members = [u for u in users if u.get("role") in ("staff", "admin")]
@@ -39,7 +39,7 @@ def create_staff_or_admin(
     if not password or len(password) < 8:
         return False, "Password must be at least 8 characters long."
 
-    if dynamodb.get_user_by_email(email):
+    if db.get_user_by_email(email):
         return False, "An account with that email already exists."
 
     user_doc = {
@@ -52,7 +52,7 @@ def create_staff_or_admin(
         "is_active": True,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    dynamodb.create_user(user_doc)
+    db.create_user(user_doc)
     return True, f"{role.title()} account created for {email}."
 
 
@@ -61,12 +61,12 @@ def toggle_user_active(user_id: str, acting_admin_id: str) -> tuple[bool, str]:
     if user_id == acting_admin_id:
         return False, "You cannot disable your own active admin session."
 
-    user = dynamodb.get_user_by_id(user_id)
+    user = db.get_user_by_id(user_id)
     if not user:
         return False, "User account not found."
 
     new_state = not bool(user.get("is_active", True))
-    dynamodb.update_user_status(user_id, new_state)
+    db.update_user_status(user_id, new_state)
     state_label = "activated" if new_state else "disabled"
     return True, f"Account {user['email']} has been {state_label}."
 
@@ -76,9 +76,9 @@ def delete_user_account(user_id: str, acting_admin_id: str) -> tuple[bool, str]:
     if user_id == acting_admin_id:
         return False, "You cannot delete your own active admin account."
 
-    user = dynamodb.get_user_by_id(user_id)
+    user = db.get_user_by_id(user_id)
     if not user:
         return False, "User account not found."
 
-    dynamodb.delete_user_by_id(user_id)
+    db.delete_user_by_id(user_id)
     return True, f"Account {user['email']} deleted."

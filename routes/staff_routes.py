@@ -2,7 +2,7 @@
 
 import logging
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from database import dynamodb
+from database import repository as db
 from services import booking_service, room_service
 from services.security import role_required
 
@@ -35,8 +35,8 @@ def dashboard():
             "available_count": sum(1 for r in all_rooms if r.get("status") == "Available"),
         }
     except Exception as exc:
-        logger.warning("Staff dashboard DynamoDB error: %s", exc)
-        flash(dynamodb.get_friendly_dynamodb_error(exc), "warning")
+        logger.warning("Staff dashboard database error: %s", exc)
+        flash(db.get_friendly_database_error(exc), "warning")
 
     return render_template(
         "staff/dashboard.html",

@@ -3,14 +3,14 @@
 from datetime import datetime, timezone
 import uuid
 from config import Config
-from database import dynamodb
+from database import repository as db
 from services.booking_service import is_room_available_for_dates
 from services.security import is_safe_image_url, parse_iso_date
 
 
 def get_featured_rooms(limit: int = 6) -> list[dict]:
     """Return top rooms for the homepage showcase."""
-    rooms = dynamodb.list_rooms()
+    rooms = db.list_rooms()
     available = [r for r in rooms if r.get("status") != "Maintenance"]
     available.sort(key=lambda r: float(r.get("price_per_night", 0)))
     return available[:limit]
@@ -25,7 +25,7 @@ def search_rooms(
     search: str = "",
 ) -> tuple[list[dict], str | None]:
     """Filter hotel rooms by category, capacity, price, keyword, and date availability."""
-    rooms = dynamodb.list_rooms()
+    rooms = db.list_rooms()
     warning = None
 
     start_date = parse_iso_date(check_in) if check_in else None
@@ -87,12 +87,12 @@ def search_rooms(
 
 def get_room(room_id: str) -> dict | None:
     """Fetch a single room by ID."""
-    return dynamodb.get_room_by_id(room_id)
+    return db.get_room_by_id(room_id)
 
 
 def get_all_rooms() -> list[dict]:
     """Fetch all rooms sorted by room number."""
-    rooms = dynamodb.list_rooms()
+    rooms = db.list_rooms()
     rooms.sort(key=lambda r: str(r.get("room_number", "")))
     return rooms
 
@@ -162,19 +162,19 @@ def add_room(form_data: dict) -> tuple[bool, str]:
     if not ok or payload is None:
         return False, msg
 
-    existing = dynamodb.get_room_by_number(payload["room_number"])
+    existing = db.get_room_by_number(payload["room_number"])
     if existing:
         return False, f"Room #{payload['room_number']} already exists."
 
     payload["room_id"] = f"RM-{uuid.uuid4().hex[:8].upper()}"
     payload["created_at"] = datetime.now(timezone.utc).isoformat()
-    dynamodb.create_room(payload)
+    db.create_room(payload)
     return True, f"Room #{payload['room_number']} ({payload['name']}) added."
 
 
 def edit_room(room_id: str, form_data: dict) -> tuple[bool, str]:
     """Update an existing room in DynamoDB."""
-    room = dynamodb.get_room_by_id(room_id)
+    room = db.get_room_by_id(room_id)
     if not room:
         return False, "Room not found."
 
@@ -182,12 +182,12 @@ def edit_room(room_id: str, form_data: dict) -> tuple[bool, str]:
     if not ok or payload is None:
         return False, msg
 
-    existing_num = dynamodb.get_room_by_number(payload["room_number"])
+    existing_num = db.get_room_by_number(payload["room_number"])
     if existing_num and existing_num.get("room_id") != room_id:
         return False, f"Another room already uses number #{payload['room_number']}."
 
     payload["updated_at"] = datetime.now(timezone.utc).isoformat()
-    dynamodb.update_room(room_id, payload)
+    db.update_room(room_id, payload)
     return True, f"Room #{payload['room_number']} updated successfully."
 
 
@@ -195,11 +195,11 @@ def change_room_status(room_id: str, new_status: str) -> tuple[bool, str]:
     """Update room housekeeping or availability status."""
     if new_status not in Config.ROOM_STATUSES:
         return False, "Invalid room status."
-    room = dynamodb.get_room_by_id(room_id)
+    room = db.get_room_by_id(room_id)
     if not room:
         return False, "Room not found."
 
-    dynamodb.update_room(
+    db.update_room(
         room_id,
         {
             "status": new_status,
@@ -211,14 +211,14 @@ def change_room_status(room_id: str, new_status: str) -> tuple[bool, str]:
 
 def remove_room(room_id: str) -> tuple[bool, str]:
     """Delete a room if it has no active bookings."""
-    room = dynamodb.get_room_by_id(room_id)
+    room = db.get_room_by_id(room_id)
     if not room:
         return False, "Room not found."
 
-    room_bookings = dynamodb.list_bookings_by_room(room_id)
+    room_bookings = db.list_bookings_by_room(room_id)
     active = [b for b in room_bookings if b.get("status") in ("Confirmed", "Checked-In")]
     if active:
         return False, "Cannot delete a room that has active or upcoming reservations."
 
-    dynamodb.delete_room_by_id(room_id)
+    db.delete_room_by_id(room_id)
     return True, f"Room #{room['room_number']} deleted."
